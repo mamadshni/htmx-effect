@@ -7,7 +7,8 @@
     "dev": "tsx watch src/main.tsx",
     "start": "tsx src/main.tsx",
     "typecheck": "tsc --noEmit",
-    "seed": "tsx src/charge-curve/db/seed.ts"
+    "seed": "tsx src/charge-curve/db/seed.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@combo/design-system": "workspace:*",
@@ -25,6 +26,7 @@
     "@types/d3": "7.4.3",
     "@types/node": "^24.0.0",
     "tsx": "^4.20.0",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "5.0.3"
   }
 }

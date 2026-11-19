@@ -7,6 +7,7 @@ import { Layer } from "effect";
 import { HttpRouter, HttpServerResponse, HttpStaticServer } from "effect/http";
 import { CalendarModule } from "./calendar/routes.js";
 import { ChargeCurveModule } from "./charge-curve/routes.js";
+import { DashboardModule } from "./dashboard/routes.js";
 import { CompareModule } from "./compare/routes.js";
 import { ExportModule } from "./export/routes.js";
 import { FiltersModule } from "./filters/routes.js";
@@ -24,6 +25,7 @@ const require = createRequire(import.meta.url);
  */
 const modules: ReadonlyArray<AppModule> = [
   HomeModule,
+  DashboardModule,
   CalendarModule,
   CompareModule,
   RangePickerModule,

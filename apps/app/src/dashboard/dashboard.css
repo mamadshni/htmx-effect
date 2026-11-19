@@ -1,0 +1,928 @@
+/*
+ * Dashboard: the start page and its editor.
+ *
+ * The one breakpoint is the product's: 64rem (1024px). Above it the widget grid has 12 columns
+ * and each widget spans --span of them; at 64rem and below it has 2, each widget spans
+ * --narrow-span (KPIs side by side, charts across). Widgets are placed in their order by plain
+ * CSS grid: a widget that does not fit the rest of a row starts the next one, and each row is
+ * as tall as its tallest widget. The breakpoint is written here only (the editor's notice too).
+ */
+
+.dash {
+  --dash-navy: #0b1f66;
+  --dash-blue: #1f5fae;
+  --dash-teal: #23876f;
+  --dash-mustard: #b8860b;
+  --dash-orange: #e2632a;
+  --dash-grey: #6b6f76;
+  --dash-muted: #5b6270;
+  --dash-shadow: 0 2px 10px rgb(11 31 102 / 0.08);
+  --dash-radius: 12px;
+  --dash-gap: 1rem;
+  gap: 2rem;
+  color: var(--dash-navy);
+}
+
+.dash p {
+  margin: 0;
+}
+
+.dash__greeting,
+.dash__heading {
+  font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem);
+}
+
+/* ---- the widget grid ---- */
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--dash-gap);
+}
+
+.dash-grid > * {
+  grid-column: span var(--narrow-span, 2);
+}
+
+@media (width > 64rem) {
+  .dash {
+    --dash-gap: 1.5rem;
+  }
+
+  .dash-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .dash-grid > * {
+    grid-column: span var(--span, 12);
+  }
+}
+
+/* ---- sections ---- */
+
+.dash-section {
+  display: grid;
+  gap: 1rem;
+}
+
+.dash-section__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.dash-section__title {
+  font-size: 1.5rem;
+}
+
+.dash-panel {
+  box-sizing: border-box;
+  padding: 1.25rem;
+  background: var(--surface);
+  border-radius: var(--dash-radius);
+  box-shadow: var(--dash-shadow);
+}
+
+.dash-empty a {
+  color: var(--dash-blue);
+}
+
+.dash-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 1.1rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--dash-navy);
+  text-decoration: none;
+  background: none;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.dash-button--outline {
+  border-color: var(--dash-navy);
+}
+
+.dash-button:hover {
+  background: rgb(11 31 102 / 0.06);
+}
+
+.dash :focus-visible {
+  outline: 2px solid var(--dash-blue);
+  outline-offset: 2px;
+}
+
+/* ---- notice ---- */
+
+.dash-notice {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1.25rem 1.5rem;
+  color: #fff;
+  background: linear-gradient(90deg, #0b5e9c, #0b1f66);
+  border-radius: var(--dash-radius);
+}
+
+.dash-notice__icon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.dash-notice__title {
+  font-size: 1.15rem;
+}
+
+.dash-notice a {
+  color: inherit;
+  font-weight: 600;
+}
+
+/* ---- a widget ---- */
+
+.widget {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 1.25rem;
+  background: var(--surface);
+  border-radius: var(--dash-radius);
+  box-shadow: var(--dash-shadow);
+}
+
+.widget__header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.widget__title {
+  min-width: 0;
+  font-size: 1.05rem;
+  hyphens: auto;
+}
+
+.widget__info,
+.widget__menu-button {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--dash-navy);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.widget__info {
+  vertical-align: 0.1em;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  font-size: 0.75rem;
+  color: #fff;
+  background: var(--dash-navy);
+  border-radius: 50%;
+}
+
+.widget__menu-button {
+  margin-inline-start: auto;
+  inline-size: 2rem;
+  block-size: 2rem;
+  font-size: 1.25rem;
+  border-radius: 6px;
+}
+
+.widget__menu-button:hover {
+  background: rgb(11 31 102 / 0.06);
+}
+
+/* the info text, beside its button */
+.widget__tip {
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-block, flip-inline;
+  inset: auto;
+  max-inline-size: 18rem;
+  margin: 0.25rem;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.875rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--dash-shadow);
+}
+
+.widget__menu form {
+  display: contents;
+}
+
+.widget__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.widget__period,
+.widget__note {
+  color: var(--dash-muted);
+  font-size: 0.9rem;
+}
+
+/* the period: a select that reads like the label it replaces */
+.widget__period-form {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.widget__period-select {
+  padding: 0.15rem 1.6rem 0.15rem 0.5rem;
+  margin-inline-start: -0.5rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--dash-muted);
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235b6270' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 0.5rem center / 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.widget__period-select:hover {
+  border-color: #c3c8d4;
+}
+
+.widget__period-submit {
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+/* a table widget: rows to the card's edges */
+.widget-table {
+  margin-inline: -1.25rem;
+  padding-inline: 1.25rem;
+}
+
+.widget__body {
+  flex: 1;
+  display: grid;
+  /* a wide table scrolls inside the card instead of widening it */
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+}
+
+/* a switch between a widget's views: links, the current one filled */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--dash-navy);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.segmented__option {
+  padding: 0.15rem 0.7rem;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--dash-navy);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.segmented__option[aria-pressed="true"] {
+  color: #fff;
+  background: var(--dash-navy);
+}
+
+.segmented__option:focus-visible {
+  outline-offset: -3px;
+}
+
+/* KPI */
+
+.kpi {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.widget--kpi /* the period: a select that reads like the label it replaces */
+.widget__period-form {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.widget__period-select {
+  padding: 0.15rem 1.6rem 0.15rem 0.5rem;
+  margin-inline-start: -0.5rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--dash-muted);
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235b6270' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 0.5rem center / 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.widget__period-select:hover {
+  border-color: #c3c8d4;
+}
+
+.widget__period-submit {
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+/* a table widget: rows to the card's edges */
+.widget-table {
+  margin-inline: -1.25rem;
+  padding-inline: 1.25rem;
+}
+
+.widget__body {
+  align-content: start;
+}
+
+.kpi__value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.kpi__change {
+  margin-block-start: 0.5rem;
+  color: var(--dash-muted);
+  font-size: 0.9rem;
+}
+
+.kpi__arrow {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.3rem;
+  block-size: 1.3rem;
+  margin-inline-end: 0.3rem;
+  border-radius: 50%;
+}
+
+.kpi__change--up .kpi__arrow {
+  color: #1d6b4f;
+  background: #cfe8dc;
+}
+
+.kpi__change--down .kpi__arrow {
+  color: #a3261b;
+  background: #f6d2cd;
+}
+
+/* charts */
+
+.chart-figure,
+.donut-figure {
+  margin: 0;
+}
+
+.chart {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  max-block-size: 16rem;
+}
+
+.chart__grid {
+  stroke: #e3e6ea;
+}
+
+.chart__axis {
+  font-size: 9px;
+  fill: var(--dash-muted);
+}
+
+.chart__track {
+  opacity: 0.12;
+}
+
+.donut {
+  display: block;
+  inline-size: min(100%, 11rem);
+  margin-inline: auto;
+}
+
+.donut__center {
+  font-size: 15px;
+  font-weight: 700;
+  fill: var(--dash-navy);
+}
+
+.donut-widget {
+  display: grid;
+  gap: 1rem;
+}
+
+.status-widget {
+  display: grid;
+  gap: 1rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: grid;
+}
+
+.legend__value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.donut-widget .legend__value {
+  font-size: 1.1rem;
+}
+
+.legend__label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--dash-muted);
+  font-size: 0.9rem;
+}
+
+.legend__dot {
+  inline-size: 0.7rem;
+  block-size: 0.7rem;
+  border-radius: 50%;
+}
+
+/* ---- tables (table widgets) ---- */
+
+.dash-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.dash-table th,
+.dash-table td {
+  padding: 0.6rem 0.75rem;
+  text-align: start;
+  vertical-align: top;
+  white-space: nowrap;
+  border-block-end: 1px solid var(--border);
+}
+
+.dash-table thead th {
+  border-block-end: 2px solid var(--dash-navy);
+}
+
+.dash-table tbody tr:nth-child(even) {
+  background: #f6f7f9;
+}
+
+.dash-badge {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.8rem;
+  border-radius: 999px;
+}
+
+.dash-badge--ok {
+  color: #1d6b4f;
+  background: #e1f2ea;
+}
+
+.dash-badge--done {
+  color: var(--dash-navy);
+  background: #e6e8f6;
+}
+
+.dash-badge--error {
+  color: #a3261b;
+  background: #fbe4e0;
+}
+
+/* ---- editor ---- */
+
+.dash-edit__help {
+  max-inline-size: 52rem;
+  color: var(--dash-muted);
+}
+
+.dash-status:empty {
+  display: none;
+}
+
+.dash-edit__help {
+  margin-block-end: 0.5rem;
+}
+
+.dash-status {
+  padding: 0.6rem 0.9rem;
+  background: #e6e8f6;
+  border-radius: 8px;
+}
+
+/* edit mode: the widgets sit at their cells (--row, --column, set by the server and while
+   dragging by client/dashboard-edit.ts), over grey cells: 12 per row, and one free row */
+.dash-cell {
+  min-block-size: 7rem;
+  background: #e4e7ee;
+  border-radius: 10px;
+}
+
+@media (width > 64rem) {
+  .dash-grid--edit > [data-widget],
+  .dash-grid--edit > .dash-placeholder {
+    z-index: 1;
+    grid-row: var(--row, auto);
+    grid-column: var(--column, auto) / span var(--span, 12);
+  }
+
+  .dash-grid--edit > .dash-dropzone {
+    z-index: 1;
+    grid-row: var(--row, auto);
+    grid-column: 1 / -1;
+  }
+}
+
+.dash-grid--edit .widget {
+  position: relative;
+}
+
+.widget__handle {
+  margin-inline-start: -0.4rem;
+  padding: 0 0.2rem;
+  font-size: 1.1rem;
+  color: var(--dash-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.dash-dropzone {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  color: var(--dash-muted);
+  font-weight: 600;
+  text-align: center;
+  border: 2px dashed #b9bfcc;
+  border-radius: var(--dash-radius);
+}
+
+/* the bar over the grid in edit mode: where you are, the draft's state, save and cancel */
+.dash-editbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-inline: -1rem;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border-radius: var(--dash-radius);
+  box-shadow: var(--dash-shadow);
+}
+
+.dash-editbar h2:focus {
+  outline: none;
+}
+
+.dash-editbar__state {
+  color: var(--dash-muted);
+  font-size: 0.9rem;
+}
+
+.dash-editbar__state.is-changed::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  margin-inline-end: 0.4rem;
+  background: var(--dash-orange);
+  border-radius: 50%;
+}
+
+.dash-editbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.dash-button--primary {
+  color: #fff;
+  background: var(--dash-navy);
+  border-color: var(--dash-navy);
+}
+
+.dash-button--primary:hover {
+  background: #16307f;
+}
+
+/* the floating button: opens the panel; while a widget is dragged, the place to remove it */
+
+.dash-fab {
+  position: fixed;
+  inset-block-end: 1.5rem;
+  inset-inline-end: 1.5rem;
+  z-index: 5;
+  padding: 0.9rem 1.4rem;
+  font: inherit;
+  font-weight: 700;
+  color: #fff;
+  background: var(--dash-navy);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgb(11 31 102 / 0.3);
+  cursor: pointer;
+}
+
+.dash-fab:hover {
+  background: #16307f;
+}
+
+.dash-fab__remove {
+  display: none;
+}
+
+.is-moving-widget .dash-fab {
+  padding: 1.5rem 2rem;
+  color: #a3261b;
+  background: #fff;
+  outline: 3px dashed #e2632a;
+  outline-offset: -3px;
+}
+
+.is-moving-widget .dash-fab__add {
+  display: none;
+}
+
+.is-moving-widget .dash-fab__remove {
+  display: inline;
+}
+
+.dash-fab.is-drop-target {
+  color: #fff;
+  background: #a3261b;
+  outline-color: #a3261b;
+}
+
+/* the panel of widgets to add: over the page's right side (a popover) */
+
+.dash-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  box-sizing: border-box;
+  inline-size: min(24rem, 100vw);
+  block-size: 100vh;
+  max-block-size: none;
+  margin: 0;
+  padding: 1.5rem;
+  overflow-y: auto;
+  color: var(--dash-navy);
+  background: var(--surface);
+  border: 0;
+  box-shadow: -8px 0 30px rgb(11 31 102 / 0.18);
+}
+
+.dash-drawer:popover-open {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dash-drawer {
+    transition: translate 0.2s, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
+    translate: 100% 0;
+  }
+
+  .dash-drawer:popover-open {
+    translate: 0 0;
+  }
+
+  @starting-style {
+    .dash-drawer:popover-open {
+      translate: 100% 0;
+    }
+  }
+}
+
+.dash-drawer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dash-drawer__close {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  font: inherit;
+  font-size: 1.5rem;
+  color: var(--dash-navy);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.dash-drawer__close:hover {
+  background: rgb(11 31 102 / 0.06);
+}
+
+.dash-catalog__title {
+  font-size: 1.35rem;
+}
+
+.dash-search input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 0.5rem 0.9rem;
+  font: inherit;
+  color: var(--dash-navy);
+  border: 2px solid var(--dash-navy);
+  border-radius: 999px;
+}
+
+.dash-catalog__list {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.dash-catalog__category {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.dash-catalog__items {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-catalog-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid #c9cdd6;
+  border-radius: 8px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.dash-catalog-item:hover {
+  box-shadow: var(--dash-shadow);
+}
+
+.thumbnail {
+  flex: none;
+  inline-size: 2.75rem;
+}
+
+.dash-catalog-item__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.dash-catalog-item__title {
+  font-weight: 700;
+}
+
+.dash-catalog-item__period {
+  color: var(--dash-muted);
+  font-size: 0.8rem;
+}
+
+.dash-catalog-item__add {
+  flex: none;
+  inline-size: 2rem;
+  block-size: 2rem;
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--dash-navy);
+  background: none;
+  border: 2px solid var(--dash-navy);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.dash-catalog__empty {
+  color: var(--dash-muted);
+}
+
+/* ---- dragging (client/dashboard-edit.ts) ---- */
+
+/* the widget being moved, at the place it would land */
+.widget.is-dragging,
+.dash-placeholder {
+  opacity: 0.45;
+  outline: 2px dashed var(--dash-blue);
+  outline-offset: 2px;
+}
+
+.dash-placeholder {
+  min-block-size: 8rem;
+  background: rgb(31 95 174 / 0.08);
+  border-radius: var(--dash-radius);
+}
+
+.widget.is-removing {
+  opacity: 0.2;
+}
+
+/* what follows the pointer */
+.dash-drag-label {
+  position: fixed;
+  z-index: 10;
+  padding: 0.4rem 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--dash-navy);
+  border-radius: 8px;
+  box-shadow: var(--dash-shadow);
+  pointer-events: none;
+  translate: 0.75rem 0.75rem;
+}
+
+body.is-dragging-widget {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* half a phone's width is narrow for title, info and menu: the menu goes to the corner */
+@media (width <= 64rem) {
+  .widget {
+    position: relative;
+    padding: 1rem;
+  }
+
+  .widget__header {
+    padding-inline-end: 1.75rem;
+  }
+
+  .widget__title {
+    font-size: 0.95rem;
+  }
+
+  .widget__menu-button {
+    position: absolute;
+    inset-block-start: 0.6rem;
+    inset-inline-end: 0.4rem;
+  }
+
+  .kpi__value {
+    font-size: 1.4rem;
+  }
+}
+
+/* ---- the editor needs the 12 columns: from 64rem up only ---- */
+
+.dash-edit__narrow {
+  display: none;
+  padding: 1rem;
+  background: #e6e8f6;
+  border-radius: 8px;
+}
+
+@media (width <= 64rem) {
+  .dash-edit__narrow {
+    display: block;
+  }
+
+  /* the bar stays, to save or cancel */
+  .dash-section--edit > :not(.dash-editbar, .dash-edit__narrow) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dash-grid > * {
+    transition: opacity 0.15s;
+  }
+}
