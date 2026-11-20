@@ -383,7 +383,11 @@ const Menu = ({ widget, children, autofocus }: { widget: Widget; children: JSX.N
   </>
 );
 
-/** one menu item that posts a form (works without htmx: the server redirects back) */
+/**
+ * One menu item that posts a form (works without htmx: the server redirects back). The value
+ * goes in a hidden input, not on the button: a plain menu item closes the menu on click and
+ * focuses its opener, and that focusout makes htmx forget which button submitted the form.
+ */
 const PostItem = ({
   action,
   widget,
@@ -403,11 +407,10 @@ const PostItem = ({
 }) => (
   <form method="post" action={action} hx-post={action}>
     <input type="hidden" name="widget" value={widget} />
+    {name !== undefined && value !== undefined ? <input type="hidden" name={name} value={value} /> : null}
     <button
       type="submit"
       role={role}
-      name={name}
-      value={value}
       tabindex="-1"
       aria-checked={checked === undefined ? undefined : String(checked)}
     >
