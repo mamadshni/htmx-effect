@@ -7,8 +7,12 @@
  *     …
  *   </charge-chart>
  *
+ * Or from elsewhere: `source="<id>"` reads the <data value> elements inside that element (e.g.
+ * a table of the readings, one <data> per row) and watches it for rows added or removed, so the
+ * page holds each reading once.
+ *
  * `value` is "minute,kW,kWh" (minute = minutes since midnight, with a fraction for the seconds:
- * readings come at irregular times). Add or remove <data> children
+ * readings come at irregular times). Add or remove <data> elements
  * (e.g. htmx `hx-swap-oob="beforeend:#id"`) and the chart calls drawCurve again: D3 joins the
  * samples into the SVG it has (the server's, at first), so new ones are appended and, when the
  * scales change, everything moves to them with a transition.
@@ -24,7 +28,10 @@
  *
  * The element is also the slider (role="slider", set by the server): mouse hover or touch drag
  * (d3.pointer + bisector), keys ←/→ (Shift: 10), Page Up/Down (10), Home/End. At the end it
- * follows new samples; elsewhere it stays on its minute.
+ * follows new samples; elsewhere it stays on its minute. While it has focus it does not follow
+ * (its aria-valuetext would change with every poll, and screen readers announce each change):
+ * End jumps to the newest sample, and on leaving the chart it follows again if nobody moved it.
+ * With prefers-reduced-motion the chart moves to new scales without a transition.
  */
 
 import { bisector, pointer, select } from "d3";
@@ -51,6 +58,8 @@ const BIG_STEP = 10;
 /** past this share of the width the tooltip shows left of the slider */
 const FLIP_AT = 0.55;
 
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
 const nearest = bisector<Sample, number>((s) => s.minute).center;
 
 /** "minute,kW,kWh" → a sample; null when it is not three finite numbers */
@@ -66,6 +75,8 @@ class ChargeChart extends HTMLElement {
   /** the minute the slider is on; null: follow the newest sample */
   #minute: number | null = null;
   #dragging = false;
+  /** focus kept the slider on the newest sample it had (see #update); leaving lets it follow again */
+  #pinned = false;
   /**
    * Keeps text, markers and lines at their screen size whatever the chart's width (see the CSS).
    * Set on the plot, not on the chart itself: when htmx swaps a chart in, it puts the server's
@@ -76,29 +87,51 @@ class ChargeChart extends HTMLElement {
     const plot = this.querySelector<HTMLElement>(":scope > .curve-plot");
     if (width > 0) plot?.style.setProperty("--curve-scale", (VIEW_WIDTH / width).toFixed(4));
   });
+  /** watches the samples: the chart's <data> children, or the `source` element and what is in it */
   #observer = new MutationObserver((records) => {
-    // only <data> children matter (not the SVG and tooltip the chart changes itself)
+    // only <data> matters (not the SVG and tooltip the chart changes itself), also inside rows
     const touched = records.some((r) =>
-      [...r.addedNodes, ...r.removedNodes].some((n) => n instanceof HTMLDataElement),
+      [...r.addedNodes, ...r.removedNodes].some(
+        (n) => n instanceof HTMLDataElement || (n instanceof Element && n.querySelector("data") !== null),
+      ),
     );
     if (touched) this.#update(DURATION);
   });
 
-  static observedAttributes = ["curve", "points", "gap-minutes", "gaps"];
+  static observedAttributes = ["curve", "points", "gap-minutes", "gaps", "source"];
 
-  /** another interpolation or dots on/off: draw again (same frame, so no transition) */
-  attributeChangedCallback() {
-    if (this.isConnected) this.#update(0);
+  /** another interpolation, dots on/off or another source: draw again (no transition) */
+  attributeChangedCallback(name: string) {
+    if (!this.isConnected) return;
+    if (name === "source") this.#watch();
+    this.#update(0);
+  }
+
+  /** the element holding the samples: `source`, or the chart itself */
+  get #source(): Element | null {
+    const id = this.getAttribute("source");
+    if (id === null) return this;
+    const source = document.getElementById(id);
+    if (!source) console.warn("<charge-chart>: no element with id %o (source)", id);
+    return source;
+  }
+
+  #watch() {
+    this.#observer.disconnect();
+    const source = this.#source;
+    if (source === this) this.#observer.observe(this, { childList: true });
+    else if (source) this.#observer.observe(source, { childList: true, subtree: true });
   }
 
   connectedCallback() {
-    this.#observer.observe(this, { childList: true });
+    this.#watch();
     this.#resize.observe(this);
     this.addEventListener("keydown", this.#onKey);
     this.addEventListener("pointerdown", this.#onPointerDown);
     this.addEventListener("pointermove", this.#onPointerMove);
     this.addEventListener("pointerup", this.#onPointerUp);
     this.addEventListener("pointercancel", this.#onPointerUp);
+    this.addEventListener("focusout", this.#onFocusOut);
     // the first draw adopts the SVG the server drew (no transition: nothing changes)
     this.#update(0);
   }
@@ -108,10 +141,15 @@ class ChargeChart extends HTMLElement {
     this.#resize.disconnect();
   }
 
-  /** the samples from the <data> children, by time, one per minute */
+  /** the samples from the <data> elements, by time, one per minute */
   #read(): ReadonlyArray<Sample> {
+    const source = this.#source;
+    const elements =
+      source === this
+        ? this.querySelectorAll<HTMLDataElement>(":scope > data")
+        : (source?.querySelectorAll<HTMLDataElement>("data[value]") ?? []);
     const byMinute = new Map<number, Sample>();
-    for (const data of this.querySelectorAll<HTMLDataElement>(":scope > data")) {
+    for (const data of elements) {
       const sample = parseValue(data.value);
       if (sample) byMinute.set(sample.minute, sample);
       else console.warn("<charge-chart>: ignored <data value=%o> (expected minute,kW,kWh)", data.value);
@@ -135,6 +173,14 @@ class ChargeChart extends HTMLElement {
   }
 
   #update(duration: number) {
+    if (this.matches(":focus") && this.#minute === null) {
+      const newest = this.#samples.at(-1);
+      if (newest) {
+        this.#minute = newest.minute;
+        this.#pinned = true;
+      }
+    }
+    if (reducedMotion.matches) duration = 0;
     const samples = this.#read();
     this.#samples = samples;
     const plot = this.querySelector<HTMLElement>(":scope > .curve-plot");
@@ -220,6 +266,7 @@ class ChargeChart extends HTMLElement {
     const index = targets[event.key];
     if (index === undefined) return;
     event.preventDefault();
+    this.#pinned = false;
     this.#show(index);
   };
 
@@ -230,6 +277,7 @@ class ChargeChart extends HTMLElement {
     const node = svg?.node();
     if (!frame || !node) return;
     const [px] = pointer(event, node);
+    this.#pinned = false;
     this.#show(nearest(this.#samples as Array<Sample>, scales(frame).x.invert(px)));
   }
 
@@ -248,6 +296,12 @@ class ChargeChart extends HTMLElement {
 
   #onPointerUp = () => {
     this.#dragging = false;
+  };
+
+  #onFocusOut = () => {
+    if (!this.#pinned) return;
+    this.#pinned = false;
+    this.#show(this.#samples.length - 1);
   };
 }
 

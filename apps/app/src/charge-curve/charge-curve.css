@@ -435,15 +435,95 @@ charge-chart > data {
   .curve-status__dot--live {
     animation: none;
   }
+
+  .curve-tooltip {
+    transition: none;
+  }
 }
 
-.curve-table {
+/* ---- "Ladeverlauf": tabs Graph / Tabelle, the paged table ---- */
+
+.curve-header .curve-tabs {
+  margin-inline-start: auto;
+}
+
+.curve-tabs {
+  display: inline-flex;
+  border: 2px solid var(--curve-ink, #1f2328);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.curve-tabs [role="tab"] {
+  padding: 0.35rem 0.9rem;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+
+.curve-tabs [role="tab"][aria-selected="true"] {
+  color: var(--surface);
+  background: var(--curve-ink, #1f2328);
+}
+
+.curve-tabs [role="tab"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -5px;
+}
+
+[role="tabpanel"] {
   inline-size: 100%;
 }
 
-.curve-table summary {
-  cursor: pointer;
+paged-table {
+  display: block;
+  inline-size: 100%;
+}
+
+.paged-table__nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.25rem;
+  margin-block-start: 1rem;
+}
+
+.paged-table__nav[hidden] {
+  display: none;
+}
+
+.paged-table__button {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 2.25rem;
+  min-block-size: 2.25rem;
+  padding: 0 0.4rem;
+  font: inherit;
   font-weight: 600;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.paged-table__button[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.paged-table__button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.paged-table__button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.paged-table__gap {
+  padding: 0 0.25rem;
 }
 
 .curve-number {
@@ -493,12 +573,6 @@ charge-chart > data {
 /* no dashed gaps drawn, so nothing to explain */
 .curve-widget:has(charge-chart[gaps="solid"]) .curve-legend .curve-legend__item--gaps {
   display: none;
-}
-
-.curve-table__gap th,
-.curve-table__gap td:nth-child(2) {
-  color: #9a6700;
-  font-weight: 600;
 }
 
 /* ---- compare page ---- */

@@ -5,7 +5,7 @@
  *
  * GET  /graph                              the sessions
  * POST /graph/sessions                     plug a car in (form), then redirect to its page
- * GET  /graph/sessions/:id                 a session's detail page
+ * GET  /graph/sessions/:id?view           a session's detail page (view: graph or table)
  * GET  /graph/sessions/:id/readings?after  the readings after an instant, as out-of-band swaps
  * GET  /graph/compare?session&curve&points&gaps  one session's chart, drawn the way the selects say
  */
@@ -23,6 +23,7 @@ import {
   assets,
   ComparePage,
   compareHref,
+  isSessionViewName,
   nav,
   ReadingsUpdate,
   SessionPage,
@@ -52,7 +53,9 @@ const sessionPage = Effect.gen(function* () {
   const db = yield* ChargingDb;
   const view = yield* db.session(id);
   const readings = yield* db.readings(id);
-  return document(<SessionPage view={view} readings={readings} />);
+  const request = yield* HttpServerRequest.HttpServerRequest;
+  const shown = new URL(request.url, "http://localhost").searchParams.get("view");
+  return document(<SessionPage view={view} readings={readings} shown={isSessionViewName(shown) ? shown : "graph"} />);
 }).pipe(Effect.catchTags({ SessionNotFound: () => Effect.succeed(notFound), DbError: databaseDown }));
 
 /** session (default: the newest finished one), curve (default linear), points ("on" or empty), gaps ("solid" or empty) */

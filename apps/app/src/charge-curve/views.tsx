@@ -1,27 +1,29 @@
 /**
  * Graph module pages, from the charging database (db/ChargingDb.ts):
  * - the list of charging sessions (Ladevorgänge), with a form to plug a car in
- * - a session's detail page with its charging curve in <charge-chart>, fed by <data> children
- *   and drawn with D3 (first on the server, then in the browser on each change)
+ * - a session's detail page, "Ladeverlauf": tabs switch between its charging curve in
+ *   <charge-chart> (drawn with D3, first on the server, then in the browser on each change) and
+ *   its readings as a paged table, which is also the chart's data source (readings-table.tsx)
  *
  * While a session charges, its page holds a hidden poller that asks every 2 s for the readings
  * after the last one it has (`after`). The answer is out-of-band swaps only: the new readings as
- * <data> appended to the chart (which then updates its SVG with D3), the session's figures, and
- * a new poller with the new `after` (without a trigger once the session has finished).
+ * rows appended to the table (the chart watches it and updates its SVG with D3), the session's
+ * figures, and a new poller with the new `after` (without a trigger once it has finished).
  */
 
 import { Layout } from "../layout.js";
 import { moduleAssets, type NavLink } from "../module.js";
-import { ChargeChart, ChargeChartElement, SampleData } from "./chart.js";
+import { ChargeChart, ChargeChartElement } from "./chart.js";
+import { ReadingRows, ReadingsTable, rowsId } from "./readings-table.js";
 import type { SessionView } from "./db/ChargingDb.js";
 import type { Reading, Station } from "./db/schema.js";
-import { type CurveName, clock, curveNames, DEFAULT_GAP_MINUTES, kwhText, kwText, type Sample } from "./draw.js";
-import { dateTime, duration, time, toSamples } from "./time.js";
+import { type CurveName, curveNames, DEFAULT_GAP_MINUTES, kwhText, kwText } from "./draw.js";
+import { dateTime, duration, minuteAt, sessionStart, time, toSamples } from "./time.js";
 
 export const nav: NavLink = { href: "/graph", label: "Graph" };
 export const assets = moduleAssets("charge-curve", {
   styles: new URL("./charge-curve.css", import.meta.url),
-  script: new URL("./client/charge-chart.ts", import.meta.url),
+  script: new URL("./client/index.ts", import.meta.url),
 });
 
 export const sessionHref = (id: string) => `/graph/sessions/${encodeURIComponent(id)}`;
@@ -45,16 +47,29 @@ const percent = (share: number) => `${Math.round(share * 100)} %`;
 const kwh = (value: number) => kwhText({ minute: 0, kw: 0, kwh: value });
 const kw = (value: number) => kwText({ minute: 0, kw: value, kwh: 0 });
 
-/** "Lädt" or "Beendet"; with `id` a poll can replace it (out of band) */
-const StatusBadge = ({ view, id, oob }: { view: SessionView; id?: string; oob?: boolean }) => {
+/** "Lädt" or "Beendet" */
+const StatusBadge = ({ view }: { view: SessionView }) => {
   const live = view.session.status === "charging";
   return (
-    <span id={id} class={live ? "curve-badge curve-badge--live" : "curve-badge"} hx-swap-oob={oob ? "true" : undefined}>
+    <span class={live ? "curve-badge curve-badge--live" : "curve-badge"}>
       {live ? <span class="curve-status__dot curve-status__dot--live" aria-hidden="true"></span> : null}
       {live ? "Lädt" : "Beendet"}
     </span>
   );
 };
+
+/**
+ * The status on a session's page, a live region (role="status"): when the session finishes, a
+ * poll swaps in the new badge and screen readers announce "Ladevorgang Beendet". The region
+ * itself stays in the page and only its content is swapped (`innerHTML`): a live region that is
+ * replaced as a whole is not announced.
+ */
+const StatusRegion = ({ view, oob }: { view: SessionView; oob?: boolean }) => (
+  <span id={badgeId(view.session.id)} role="status" hx-swap-oob={oob ? "innerHTML" : undefined}>
+    <span class="visually-hidden">Ladevorgang </span>
+    <StatusBadge view={view} />
+  </span>
+);
 
 // ---- list ----
 
@@ -69,12 +84,12 @@ export const SessionsPage = ({
     <main class="page" lang="de">
       <header class="intro">
         <h1>Ladevorgänge</h1>
-        <p>
+        <p lang="en">
           Charging sessions from the charging database (a JSON file read through an Effect service). Open one to see
           its charging curve; start a new one to watch it live.
         </p>
         <p>
-          <a href={compareHref}>Darstellungen vergleichen →</a> (interpolation, readings as points)
+          <a href={compareHref}>Darstellungen vergleichen →</a> <span lang="en">(interpolation, readings as points)</span>
         </p>
       </header>
 
@@ -132,7 +147,7 @@ const StartForm = ({ stations }: { stations: ReadonlyArray<Station> }) => (
     <h2 id="start-title" class="card__title">
       Ladevorgang starten
     </h2>
-    <p class="card__lead">
+    <p class="card__lead" lang="en">
       A simulated wallbox then sends meter readings into the database until the car reaches its target: every few
       seconds while the power changes, otherwise after 1 to 20 minutes. In time-lapse: one reading a second.
     </p>
@@ -174,11 +189,29 @@ const chartId = (sessionId: string) => `chart-${sessionId}`;
 const factsId = (sessionId: string) => `facts-${sessionId}`;
 const pollerId = (sessionId: string) => `poller-${sessionId}`;
 const badgeId = (sessionId: string) => `status-${sessionId}`;
+const tableId = (sessionId: string) => `readings-${sessionId}`;
 
-export const SessionPage = ({ view, readings }: { view: SessionView; readings: ReadonlyArray<Reading> }) => {
+/** the two views of "Ladeverlauf", `?view=` in the address */
+export type SessionViewName = "graph" | "table";
+export const isSessionViewName = (value: string | null): value is SessionViewName =>
+  value === "graph" || value === "table";
+
+const chartLabel = (view: SessionView) => `Ladekurve von ${view.session.vehicle} an ${view.station.name}`;
+
+export const SessionPage = ({
+  view,
+  readings,
+  shown = "graph",
+}: {
+  view: SessionView;
+  readings: ReadonlyArray<Reading>;
+  /** the view shown first */
+  shown?: SessionViewName;
+}) => {
   const { session, station } = view;
   const live = session.status === "charging";
   const samples = toSamples(session, station, readings);
+  const tabs = `views-${session.id}`;
   return (
     <Layout title={`Ladevorgang ${session.id}`} current={nav} head={assets.head}>
       <main class="page" lang="de">
@@ -194,28 +227,80 @@ export const SessionPage = ({ view, readings }: { view: SessionView; readings: R
         <section class="card" aria-labelledby="curve-title">
           <div class="curve-header">
             <h2 id="curve-title" class="card__title">
-              Ladekurve
+              Ladeverlauf
             </h2>
-            <StatusBadge view={view} id={badgeId(session.id)} />
+            <StatusRegion view={view} />
+            <ViewTabs
+              id={tabs}
+              href={sessionHref(session.id)}
+              shown={shown}
+              tabs={[
+                { name: "graph", label: "Graph" },
+                { name: "table", label: "Tabelle" },
+              ]}
+            />
           </div>
           <p class="card__lead">
             <a href={`${compareHref}?session=${encodeURIComponent(session.id)}`}>Darstellungen vergleichen →</a>
           </p>
           <Facts view={view} />
-          <ChargeChart
-            id={chartId(session.id)}
-            label={`Ladekurve von ${session.vehicle} an ${station.name}`}
-            samples={samples}
-            live={live}
-            minMinutes={live ? MIN_LIVE_MINUTES : 0}
-          />
+          <div id={`${tabs}-graph`} role="tabpanel" aria-labelledby={`${tabs}-graph-tab`} hidden={shown !== "graph" || undefined}>
+            <ChargeChart
+              id={chartId(session.id)}
+              label={chartLabel(view)}
+              source={tableId(session.id)}
+              samples={samples}
+              live={live}
+              minMinutes={live ? MIN_LIVE_MINUTES : 0}
+            />
+          </div>
+          <div id={`${tabs}-table`} role="tabpanel" aria-labelledby={`${tabs}-table-tab`} hidden={shown !== "table" || undefined}>
+            <ReadingsTable
+              id={tableId(session.id)}
+              caption={`Messwerte: ${chartLabel(view)}`}
+              samples={samples}
+              start={sessionStart(session, station)}
+            />
+          </div>
           {live ? <Poller sessionId={session.id} after={readings.at(-1)?.at ?? ""} done={false} /> : null}
-          <SampleTable samples={samples} />
         </section>
       </main>
     </Layout>
   );
 };
+
+/**
+ * Tabs that switch between views in place (client/tabs.ts: click, ←/→, Home/End; the address
+ * follows). Each tab is a link to the page with `?view=`, so without JavaScript it loads that view.
+ * Tab `name` controls the panel with id `${id}-${name}`.
+ */
+const ViewTabs = ({
+  id,
+  href,
+  shown,
+  tabs,
+}: {
+  id: string;
+  href: string;
+  shown: string;
+  tabs: ReadonlyArray<{ readonly name: string; readonly label: string }>;
+}) => (
+  <div id={id} class="curve-tabs" role="tablist" aria-label="Ansicht">
+    {tabs.map(({ name, label }) => (
+      <a
+        id={`${id}-${name}-tab`}
+        role="tab"
+        href={`${href}?view=${name}`}
+        data-view={name}
+        aria-controls={`${id}-${name}`}
+        aria-selected={String(name === shown)}
+        tabindex={name === shown ? undefined : "-1"}
+      >
+        {label}
+      </a>
+    ))}
+  </div>
+);
 
 /** the session's figures; a poll replaces them (out of band) while it charges */
 const Facts = ({ view, oob }: { view: SessionView; oob?: boolean }) => {
@@ -267,11 +352,10 @@ const Poller = ({ sessionId, after, done, oob }: { sessionId: string; after: str
     hx-swap-oob={oob ? "true" : undefined}
   ></div>
 );
-
 /**
- * A poll's answer: the readings after `after` as <data>, appended to the chart out of band, the
- * figures, the status and the next poller. The last one (the session has finished) replaces the
- * chart instead: its x-axis then ends at the last reading.
+ * A poll's answer: the readings after `after` as rows appended to the table (out of band; the
+ * chart watches the table and draws them), the figures, the status and the next poller. The last
+ * one (the session has finished) also replaces the chart: its x-axis then ends at the last reading.
  */
 export const ReadingsUpdate = ({
   view,
@@ -281,81 +365,43 @@ export const ReadingsUpdate = ({
 }: {
   view: SessionView;
   fresh: ReadonlyArray<Reading>;
-  /** every reading, for the last answer: the chart is replaced once with its finished version */
+  /** every reading, for the last answer: the server draws the finished chart with them */
   all: ReadonlyArray<Reading>;
   after: string;
 }) => {
   const { session, station } = view;
   const done = session.status !== "charging";
-  // `after` stays when nothing is new
+  const start = sessionStart(session, station);
+  // `after` stays when nothing is new; the status only changes once, when the session finishes
   return (
     <>
       {done ? (
         <ChargeChartElement
           id={chartId(session.id)}
-          label={`Ladekurve von ${session.vehicle} an ${station.name}`}
+          label={chartLabel(view)}
+          source={tableId(session.id)}
           samples={toSamples(session, station, all)}
           oob
         />
-      ) : fresh.length > 0 ? (
-        <div hx-swap-oob={`beforeend:#${chartId(session.id)}`}>
-          {toSamples(session, station, fresh).map((sample) => (
-            <SampleData sample={sample} />
-          ))}
-        </div>
+      ) : null}
+      {fresh.length > 0 ? (
+        // table rows only parse inside a table: htmx takes out-of-band content from <template>
+        <template>
+          <tbody hx-swap-oob={`beforeend:#${rowsId(tableId(session.id))}`}>
+            <ReadingRows
+              samples={toSamples(session, station, fresh)}
+              start={start}
+              previous={after ? { minute: minuteAt(start, after, station.timeZone), kw: 0, kwh: 0 } : undefined}
+            />
+          </tbody>
+        </template>
       ) : null}
       <Facts view={view} oob />
-      <StatusBadge view={view} id={badgeId(session.id)} oob />
+      {done ? <StatusRegion view={view} oob /> : null}
       <Poller sessionId={session.id} after={fresh.at(-1)?.at ?? after} done={done} oob />
     </>
   );
 };
-
-/** "12 s", "2 min 30 s", "20 min" */
-const interval = (minutes: number) => {
-  const seconds = Math.round(minutes * 60);
-  if (seconds < 60) return `${seconds} s`;
-  return seconds % 60 === 0 ? `${seconds / 60} min` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
-};
-
-/** every reading, with the time since the one before (the meter reports at irregular times) */
-const SampleTable = ({ samples }: { samples: ReadonlyArray<Sample> }) => (
-  <details class="curve-table">
-    <summary>Messwerte als Tabelle ({samples.length})</summary>
-    <div class="table-scroll">
-      <table class="api-table">
-        <thead>
-          <tr>
-            <th scope="col">Uhrzeit</th>
-            <th scope="col" class="curve-number">
-              Abstand
-            </th>
-            <th scope="col" class="curve-number">
-              Ladeleistung
-            </th>
-            <th scope="col" class="curve-number">
-              Lademenge
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {samples.map((s, i) => {
-            const previous = samples[i - 1];
-            const gap = previous ? s.minute - previous.minute : 0;
-            return (
-              <tr class={gap > DEFAULT_GAP_MINUTES ? "curve-table__gap" : undefined}>
-                <th scope="row">{clock(s.minute)}</th>
-                <td class="curve-number">{previous ? interval(gap) : "–"}</td>
-                <td class="curve-number">{kwText(s)}</td>
-                <td class="curve-number">{kwhText(s)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  </details>
-);
 
 const Notes = () => (
   <section class="card" lang="en" aria-labelledby="notes-title">
@@ -377,12 +423,13 @@ const Notes = () => (
       </li>
       <li>
         <strong>Chart:</strong> <code>&lt;charge-chart&gt;</code> takes its samples from <code>&lt;data&gt;</code>{" "}
-        children and redraws with keyed D3 joins when children are added; the server draws the first SVG with the same
+        elements, on a session's page those in the table of readings (<code>source</code>, so each reading is in the
+        page once), and redraws with keyed D3 joins when rows are added; the server draws the first SVG with the same
         code.
       </li>
       <li>
         <strong>Live:</strong> a charging session's page asks every 2 s for the readings after its newest one; the
-        answer appends them as <code>&lt;data&gt;</code> (<code>hx-swap-oob="beforeend:#…"</code>) and replaces the
+        answer appends them as table rows (<code>hx-swap-oob="beforeend:#…"</code>) and replaces the
         figures and the poller, which has no trigger once the session has finished.
       </li>
     </ul>

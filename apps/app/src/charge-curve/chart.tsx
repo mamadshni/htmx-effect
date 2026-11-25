@@ -36,7 +36,7 @@ const svgMarkup = (id: string, samples: ReadonlyArray<Sample>, options: Omit<Dra
   return fromHtml(node.outerHTML);
 };
 
-/** one sample: machine value "minute,kW,kWh", readable text */
+/** one sample as a child of <charge-chart>: machine value "minute,kW,kWh", readable text */
 export const SampleData = ({ sample }: { sample: Sample }) => (
   <data value={`${sample.minute},${sample.kw},${sample.kwh}`}>
     {clock(sample.minute)} Uhr: {kwText(sample)}, {kwhText(sample)}
@@ -46,6 +46,11 @@ export const SampleData = ({ sample }: { sample: Sample }) => (
 interface ChartProps {
   readonly id: string;
   readonly label: string;
+  /**
+   * id of the element holding the samples as <data value="minute,kW,kWh">, e.g. a table of the
+   * readings; without it they are <data> children of the chart itself
+   */
+  readonly source?: string;
   readonly samples: ReadonlyArray<Sample>;
   /** the x-axis leaves room for samples to come */
   readonly live?: boolean;
@@ -90,6 +95,7 @@ export const ChargeChart = (props: ChartProps) => (
 export const ChargeChartElement = ({
   id,
   label,
+  source,
   samples,
   live = false,
   minMinutes = 0,
@@ -116,15 +122,20 @@ export const ChargeChartElement = ({
       min-minutes={minMinutes || undefined}
       role="slider"
       tabindex="0"
+      source={source}
       aria-label={label}
       aria-valuemin="0"
       aria-valuemax={String(Math.max(0, samples.length - 1))}
       aria-valuenow={String(Math.max(0, samples.length - 1))}
-      aria-valuetext={shown && last ? valueText(last) : "Noch keine Messwerte"}
+      aria-valuetext={
+        shown && last
+          ? valueText(last)
+          : first
+            ? `Ladevorgang gestartet, die Ladekurve erscheint nach ${minMinutes} Minuten`
+            : "Noch keine Messwerte"
+      }
     >
-      {samples.map((sample) => (
-        <SampleData sample={sample} />
-      ))}
+      {source ? null : samples.map((sample) => <SampleData sample={sample} />)}
       <div class="curve-plot">
         {shown ? (
           svgMarkup(id, samples, {

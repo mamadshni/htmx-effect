@@ -42,8 +42,12 @@ declare global {
 
     // design-system elements: only their HTML attributes (class getters/methods are not attributes)
     interface IntrinsicElements {
-      /** the graph module's chart (src/charge-curve): samples as <data value="minute,kW,kWh"> children */
+      /**
+       * the graph module's chart (src/charge-curve): samples as <data value="minute,kW,kWh">, its
+       * children or inside the element with id `source` (e.g. a table of the readings)
+       */
       "charge-chart": HtmlProps & {
+        source?: string | undefined;
         live?: boolean | undefined;
         "min-minutes"?: number | undefined;
         /** a D3 curve name from draw.ts (linear, monotone, step-after, …) */
@@ -53,6 +57,12 @@ declare global {
         "gap-minutes"?: number | undefined;
         /** "solid": gaps between readings drawn like the rest of the line */
         gaps?: "solid" | undefined;
+      };
+      /** the graph module's paged table: the rows of the table inside, `page-size` at a time */
+      "paged-table": HtmlProps & {
+        "page-size"?: string | undefined;
+        /** names the page navigation */
+        label?: string | undefined;
       };
       /** options from the server (htmx swaps the listbox) */
       "ds-combobox": HtmlProps;
