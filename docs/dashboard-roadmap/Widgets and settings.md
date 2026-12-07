@@ -64,10 +64,10 @@ type AnyWidget =
 
 **Options vs. selection.** The type says what *can* be chosen; the user's config says what *was* chosen:
 
-| | `period` of `ladungen` |
-|---|---|
+|                           | `period` of `ladungen`                                                 |
+| ------------------------- | ---------------------------------------------------------------------- |
 | Type definition (options) | `["letzte-6-monate", "letzte-12-monate", "aktuelles-jahr", "vorjahr"]` |
-| User's widget (selection) | `"letzte-12-monate"` |
+| User's widget (selection) | `"letzte-12-monate"`                                                   |
 
 ```json
 { "id": "w-81c2", "type": "ladungen", "columns": 8, "settings": { "period": "letzte-12-monate" } }

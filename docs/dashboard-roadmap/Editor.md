@@ -22,14 +22,14 @@ sequenceDiagram
 
 All pure functions in `core/config.ts`; the panel, the drawer and drag and drop all use the same ones:
 
-| Op | Does |
-|---|---|
-| `add:<type>[:<index>]` | new id, type's default width, at the end or the index |
-| `move:<id>:<index>` | to a position (clamped) |
-| `resize:<id>:<columns>` | within the type's range, steps of 1 |
-| `remove:<id>` | |
-| `setting:<id>:<key>:<value>` | default value removes the key |
-| `reset` | the default dashboard |
+| Op                           | Does                                                  |
+| ---------------------------- | ----------------------------------------------------- |
+| `add:<type>[:<index>]`       | new id, type's default width, at the end or the index |
+| `move:<id>:<index>`          | to a position (clamped)                               |
+| `resize:<id>:<columns>`      | within the type's range, steps of 1                   |
+| `remove:<id>`                |                                                       |
+| `setting:<id>:<key>:<value>` | default value removes the key                         |
+| `reset`                      | the default dashboard                                 |
 
 ## Buttons
 

@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Dashboard.md",
+                "file": "Build order.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Dashboard"
+              "title": "Build order"
             }
           }
         ]
@@ -99,7 +99,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "Dashboard.md",
+                "file": "Build order.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -118,7 +118,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "Dashboard.md",
+                "file": "Build order.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -161,7 +161,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "Dashboard.md",
+                "file": "Build order.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -190,16 +190,16 @@
   },
   "active": "0562a745b5df0edc",
   "lastOpenFiles": [
-    "Build order.md",
-    "Roadmap.md",
-    "Layout rule.md",
-    "Editor.md",
-    "Drag and drop.md",
     "Decisions.md",
-    "Dashboard.md",
-    "Config model.md",
+    "Drag and drop.md",
+    "Roadmap.md",
+    "Editor.md",
+    "Build order.md",
     "Saving the config(DRAFT).md",
+    "Layout rule.md",
     "Widgets and settings.md",
+    "Config model.md",
+    "Dashboard.md",
     "Untitled.md",
     "Decisions/D1 Setting value kinds.md",
     "Decisions/D2 Launch widget catalog.md",
