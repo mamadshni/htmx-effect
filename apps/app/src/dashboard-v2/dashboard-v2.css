@@ -1,0 +1,1155 @@
+/*
+ * Dashboard v2: the page and its editor.
+ *
+ * The grid: 12 columns above the product's one breakpoint (64rem), 6 at and below it. A widget
+ * spans --cols on the wide grid and --cols-n on the narrow one (its width capped at 6); both
+ * are set by the server from core/grid.ts. Placement is CSS grid's default auto-placement in
+ * page order (no `dense`): a widget that does not fit the rest of a row starts the next one,
+ * the space left at the end of a row stays empty.
+ *
+ * Each widget is as tall as its content, aligned at the top of its row (the row is as tall as
+ * its tallest widget; below the shorter ones stays empty). A widget never gets wider than its
+ * columns: content that needs more room scrolls inside the card (its body), whatever the
+ * widget type. Too narrow a width is the user's choice, not something the grid corrects.
+ *
+ * Card, chart and table styles are the ones of /dashboard (v1), copied so the modules stay
+ * independent.
+ */
+
+.dash {
+  --dash-navy: #0b1f66;
+  --dash-blue: #1f5fae;
+  --dash-teal: #23876f;
+  --dash-mustard: #b8860b;
+  --dash-orange: #e2632a;
+  --dash-grey: #6b6f76;
+  --dash-muted: #5b6270;
+  --dash-shadow: 0 2px 10px rgb(11 31 102 / 0.08);
+  --dash-radius: 12px;
+  --dash-gap: 1rem;
+  gap: 2rem;
+  color: var(--dash-navy);
+}
+
+.dash p {
+  margin: 0;
+}
+
+.dash__greeting,
+.dash__heading {
+  font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem);
+}
+
+/* ---- the widget grid ---- */
+
+.dv2-grid {
+  --grid-cols: 12;
+  display: grid;
+  /* minmax(0, …): a column never grows for its content */
+  grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+  /* each widget as tall as its content, at the top of its row */
+  align-items: start;
+  gap: var(--dash-gap);
+}
+
+.dv2-grid > * {
+  grid-column: span var(--cols, 12);
+}
+
+@media (width <= 64rem) {
+  .dash {
+    --dash-gap: 1rem;
+  }
+
+  .dv2-grid {
+    --grid-cols: 6;
+  }
+
+  .dv2-grid > * {
+    grid-column: span var(--cols-n, 6);
+  }
+}
+
+@media (width > 64rem) {
+  .dash {
+    --dash-gap: 1.5rem;
+  }
+}
+
+/* ---- sections ---- */
+
+.dash-section {
+  display: grid;
+  gap: 1rem;
+}
+
+.dash-section__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.dash-section__title {
+  font-size: 1.5rem;
+}
+
+.dash-panel {
+  box-sizing: border-box;
+  padding: 1.25rem;
+  background: var(--surface);
+  border-radius: var(--dash-radius);
+  box-shadow: var(--dash-shadow);
+}
+
+.dash-empty a {
+  color: var(--dash-blue);
+}
+
+.dash-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 1.1rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--dash-navy);
+  text-decoration: none;
+  background: none;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.dash-button--outline {
+  border-color: var(--dash-navy);
+}
+
+.dash-button:hover {
+  background: rgb(11 31 102 / 0.06);
+}
+
+.dash :focus-visible {
+  outline: 2px solid var(--dash-blue);
+  outline-offset: 2px;
+}
+
+/* ---- notice ---- */
+
+.dash-notice {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1.25rem 1.5rem;
+  color: #fff;
+  background: linear-gradient(90deg, #0b5e9c, #0b1f66);
+  border-radius: var(--dash-radius);
+}
+
+.dash-notice__icon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.dash-notice__title {
+  font-size: 1.15rem;
+}
+
+.dash-notice a {
+  color: inherit;
+  font-weight: 600;
+}
+
+/* ---- a widget ---- */
+
+.widget {
+  --widget-pad: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: var(--widget-pad);
+  background: var(--surface);
+  border-radius: var(--dash-radius);
+  box-shadow: var(--dash-shadow);
+}
+
+.widget__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.widget__title {
+  min-width: 0;
+  font-size: 1.05rem;
+  hyphens: auto;
+}
+
+.widget__info {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  vertical-align: 0.1em;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  padding: 0;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--dash-navy);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* the info text, beside its button */
+.widget__tip {
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-block, flip-inline;
+  inset: auto;
+  max-inline-size: 18rem;
+  margin: 0.25rem;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.875rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--dash-shadow);
+}
+
+.widget__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.widget__period,
+.widget__note {
+  color: var(--dash-muted);
+  font-size: 0.9rem;
+}
+
+/* the period: a select that reads like the label it replaces */
+.widget__period-form {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.widget__period-select {
+  padding: 0.15rem 1.6rem 0.15rem 0.5rem;
+  margin-inline-start: -0.5rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--dash-muted);
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235b6270' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 0.5rem center / 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.widget__period-select:hover {
+  border-color: #c3c8d4;
+}
+
+.widget__period-submit {
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.widget__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* any content wider than the card's columns scrolls here, to the card's edges */
+  overflow-x: auto;
+  margin-inline: calc(-1 * var(--widget-pad));
+  padding-inline: var(--widget-pad);
+}
+
+.widget__sub {
+  min-width: 0;
+}
+
+/* a switch between a widget's views: links, the current one filled */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--dash-navy);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.segmented__option {
+  padding: 0.15rem 0.7rem;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--dash-navy);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.segmented__option[aria-pressed="true"] {
+  color: #fff;
+  background: var(--dash-navy);
+}
+
+.segmented__option:focus-visible {
+  outline-offset: -3px;
+}
+
+/* KPI */
+
+.kpi {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.kpi__value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.kpi__change {
+  margin-block-start: 0.5rem;
+  color: var(--dash-muted);
+  font-size: 0.9rem;
+}
+
+.kpi__arrow {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.3rem;
+  block-size: 1.3rem;
+  margin-inline-end: 0.3rem;
+  border-radius: 50%;
+}
+
+.kpi__change--up .kpi__arrow {
+  color: #1d6b4f;
+  background: #cfe8dc;
+}
+
+.kpi__change--down .kpi__arrow {
+  color: #a3261b;
+  background: #f6d2cd;
+}
+
+/* charts */
+
+.chart-figure,
+.donut-figure {
+  margin: 0;
+}
+
+.chart {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  max-block-size: 16rem;
+}
+
+.chart__grid {
+  stroke: #e3e6ea;
+}
+
+.chart__axis {
+  font-size: 9px;
+  fill: var(--dash-muted);
+}
+
+.chart__track {
+  opacity: 0.12;
+}
+
+.donut {
+  display: block;
+  inline-size: min(100%, 11rem);
+  margin-inline: auto;
+}
+
+.donut__center {
+  font-size: 15px;
+  font-weight: 700;
+  fill: var(--dash-navy);
+}
+
+.donut-widget {
+  display: grid;
+  gap: 1rem;
+}
+
+.status-widget {
+  display: grid;
+  gap: 1rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: grid;
+}
+
+.legend__value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.donut-widget .legend__value {
+  font-size: 1.1rem;
+}
+
+.legend__label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--dash-muted);
+  font-size: 0.9rem;
+}
+
+.legend__dot {
+  inline-size: 0.7rem;
+  block-size: 0.7rem;
+  border-radius: 50%;
+}
+
+/* ---- tables (table widgets) ---- */
+
+.dash-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.dash-table th,
+.dash-table td {
+  padding: 0.6rem 0.75rem;
+  text-align: start;
+  vertical-align: top;
+  white-space: nowrap;
+  border-block-end: 1px solid var(--border);
+}
+
+.dash-table thead th {
+  border-block-end: 2px solid var(--dash-navy);
+}
+
+.dash-table tbody tr:nth-child(even) {
+  background: #f6f7f9;
+}
+
+.dash-badge {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.8rem;
+  border-radius: 999px;
+}
+
+.dash-badge--ok {
+  color: #1d6b4f;
+  background: #e1f2ea;
+}
+
+.dash-badge--done {
+  color: var(--dash-navy);
+  background: #e6e8f6;
+}
+
+.dash-badge--error {
+  color: #a3261b;
+  background: #fbe4e0;
+}
+
+.dash-status:empty {
+  display: none;
+}
+
+.dash-edit__help {
+  margin-block-end: 0.5rem;
+}
+
+.dash-status {
+  padding: 0.6rem 0.9rem;
+  background: #e6e8f6;
+  border-radius: 8px;
+}
+
+
+/* the bar over the grid in edit mode: where you are, the draft's state, save and cancel */
+.dash-editbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-inline: -1rem;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border-radius: var(--dash-radius);
+  box-shadow: var(--dash-shadow);
+}
+
+.dash-editbar h2:focus {
+  outline: none;
+}
+
+.dash-editbar__state {
+  color: var(--dash-muted);
+  font-size: 0.9rem;
+}
+
+.dash-editbar__state.is-changed::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  margin-inline-end: 0.4rem;
+  background: var(--dash-orange);
+  border-radius: 50%;
+}
+
+.dash-editbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.dash-button--primary {
+  color: #fff;
+  background: var(--dash-navy);
+  border-color: var(--dash-navy);
+}
+
+.dash-button--primary:hover {
+  background: #16307f;
+}
+
+/* narrow cards: smaller type and padding */
+@media (width <= 64rem) {
+  .widget {
+    --widget-pad: 1rem;
+    position: relative;
+  }
+
+  .widget__title {
+    font-size: 0.95rem;
+  }
+
+
+  .kpi__value {
+    font-size: 1.4rem;
+  }
+}
+
+/* ---- page ---- */
+
+.dv2-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+
+/* ---- editor ---- */
+
+.dv2-editor {
+  display: grid;
+  gap: 1rem;
+}
+
+.dv2-editor__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+}
+
+.dv2-help {
+  max-inline-size: 52rem;
+  color: var(--dash-muted);
+}
+
+.dv2-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dv2-preview legend {
+  float: left;
+  margin-inline-end: 0.25rem;
+  font-weight: 600;
+}
+
+.dv2-preview label {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.dv2-workspace {
+  display: grid;
+  gap: 1.5rem;
+}
+
+/* the columns behind the widgets: one stripe per grid column, so the free space at the end of
+   a row shows (the stripes' width follows the grid: (100% - gaps) / columns, then a gap) */
+.dv2-grid--edit {
+  padding-block: 0.75rem;
+  background-image: repeating-linear-gradient(
+    to right,
+    #e4e7ee 0 calc((100% - (var(--grid-cols) - 1) * var(--dash-gap)) / var(--grid-cols)),
+    transparent 0 calc((100% + var(--dash-gap)) / var(--grid-cols))
+  );
+  border-radius: 10px;
+}
+
+/* the narrow preview on a wide screen: the grid as a tablet or phone shows it */
+.dv2-editor:has(input[name="preview"][value="narrow"]:checked) .dv2-grid {
+  --grid-cols: 6;
+  --dash-gap: 1rem;
+  inline-size: min(100%, 40rem);
+  margin-inline: auto;
+}
+
+.dv2-editor:has(input[name="preview"][value="narrow"]:checked) .dv2-grid > * {
+  grid-column: span var(--cols-n, 6);
+}
+
+/* the place to drop at the end: a row of its own */
+.dv2-grid > .dv2-dropzone {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  min-block-size: 5rem;
+  padding: 1rem;
+  color: var(--dash-muted);
+  font-weight: 600;
+  text-align: center;
+  border: 2px dashed #b9bfcc;
+  border-radius: var(--dash-radius);
+}
+
+.dv2-grid--edit .widget {
+  position: relative;
+}
+
+.widget__handle {
+  margin-inline-start: -0.4rem;
+  padding: 0 0.2rem;
+  font-size: 1.1rem;
+  color: var(--dash-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.widget__width {
+  flex: none;
+  margin-inline-start: auto;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--dash-navy);
+  background: #e6e8f6;
+  border-radius: 999px;
+}
+
+.widget__menu-button {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--dash-navy);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.widget__menu-button:hover {
+  background: rgb(11 31 102 / 0.06);
+}
+
+/* the right edge: drag to change the width (whole columns) */
+.widget__resize {
+  position: absolute;
+  inset-block: 0.75rem;
+  inset-inline-end: -0.5rem;
+  z-index: 2;
+  inline-size: 1rem;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.widget__resize::after {
+  content: "";
+  position: absolute;
+  inset-block: 35%;
+  inset-inline-start: calc(50% - 3px);
+  inline-size: 6px;
+  background: #9aa3b5;
+  border-radius: 3px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.widget:hover > .widget__resize::after,
+.widget.is-resizing > .widget__resize::after {
+  opacity: 1;
+}
+
+.widget.is-resizing {
+  outline: 2px solid var(--dash-blue);
+  outline-offset: 2px;
+}
+
+body.is-resizing-widget {
+  cursor: ew-resize;
+  user-select: none;
+}
+
+/* widths are counted on the 12 columns: resized on the wide grid only */
+.dv2-editor:has(input[name="preview"][value="narrow"]:checked) .widget__resize {
+  display: none;
+}
+
+@media (width <= 64rem) {
+  .widget__resize {
+    display: none;
+  }
+}
+
+/* the draft as it would be stored */
+.dv2-json pre {
+  max-block-size: 24rem;
+  overflow: auto;
+  padding: 1rem;
+  font-size: 0.8rem;
+  background: #f6f7f9;
+  border-radius: 8px;
+}
+
+.dv2-json summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.dash-drawer__help {
+  color: var(--dash-muted);
+  font-size: 0.9rem;
+}
+
+/* the floating button: opens the panel; while a widget is dragged, the place to remove it */
+
+.dash-fab {
+  position: fixed;
+  inset-block-end: 1.5rem;
+  inset-inline-end: 1.5rem;
+  z-index: 5;
+  padding: 0.9rem 1.4rem;
+  font: inherit;
+  font-weight: 700;
+  color: #fff;
+  background: var(--dash-navy);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgb(11 31 102 / 0.3);
+  cursor: pointer;
+}
+
+.dash-fab:hover {
+  background: #16307f;
+}
+
+.dash-fab__remove {
+  display: none;
+}
+
+.is-moving-widget .dash-fab {
+  padding: 1.5rem 2rem;
+  color: #a3261b;
+  background: #fff;
+  outline: 3px dashed #e2632a;
+  outline-offset: -3px;
+}
+
+.is-moving-widget .dash-fab__add {
+  display: none;
+}
+
+.is-moving-widget .dash-fab__remove {
+  display: inline;
+}
+
+.dash-fab.is-drop-target {
+  color: #fff;
+  background: #a3261b;
+  outline-color: #a3261b;
+}
+
+/* the panel of widgets to add: over the page's right side (a popover) */
+
+.dash-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  box-sizing: border-box;
+  inline-size: min(24rem, 100vw);
+  block-size: 100vh;
+  max-block-size: none;
+  margin: 0;
+  padding: 1.5rem;
+  overflow-y: auto;
+  color: var(--dash-navy);
+  background: var(--surface);
+  border: 0;
+  box-shadow: -8px 0 30px rgb(11 31 102 / 0.18);
+}
+
+.dash-drawer:popover-open {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dash-drawer {
+    transition: translate 0.2s, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
+    translate: 100% 0;
+  }
+
+  .dash-drawer:popover-open {
+    translate: 0 0;
+  }
+
+  @starting-style {
+    .dash-drawer:popover-open {
+      translate: 100% 0;
+    }
+  }
+}
+
+.dash-drawer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dash-drawer__close {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  font: inherit;
+  font-size: 1.5rem;
+  color: var(--dash-navy);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.dash-drawer__close:hover {
+  background: rgb(11 31 102 / 0.06);
+}
+
+.dash-catalog__title {
+  font-size: 1.35rem;
+}
+
+.dash-search input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 0.5rem 0.9rem;
+  font: inherit;
+  color: var(--dash-navy);
+  border: 2px solid var(--dash-navy);
+  border-radius: 999px;
+}
+
+.dash-catalog__list {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.dash-catalog__category {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.dash-catalog__items {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-catalog-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid #c9cdd6;
+  border-radius: 8px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.dash-catalog-item:hover {
+  box-shadow: var(--dash-shadow);
+}
+
+.thumbnail {
+  flex: none;
+  inline-size: 2.75rem;
+}
+
+.dash-catalog-item__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.dash-catalog-item__title {
+  font-weight: 700;
+}
+
+.dash-catalog-item__period {
+  color: var(--dash-muted);
+  font-size: 0.8rem;
+}
+
+.dash-catalog-item__add {
+  flex: none;
+  inline-size: 2rem;
+  block-size: 2rem;
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--dash-navy);
+  background: none;
+  border: 2px solid var(--dash-navy);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.dash-catalog__empty {
+  color: var(--dash-muted);
+}
+
+/* ---- dragging (client/editor.ts) ---- */
+
+/* the widget being moved, at the place it would land */
+.widget.is-dragging,
+.dv2-placeholder {
+  opacity: 0.45;
+  outline: 2px dashed var(--dash-blue);
+  outline-offset: 2px;
+}
+
+.dv2-placeholder {
+  min-block-size: 8rem;
+  background: rgb(31 95 174 / 0.08);
+  border-radius: var(--dash-radius);
+}
+
+.widget.is-removing {
+  opacity: 0.2;
+}
+
+/* what follows the pointer */
+.dash-drag-label {
+  position: fixed;
+  z-index: 10;
+  padding: 0.4rem 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--dash-navy);
+  border-radius: 8px;
+  box-shadow: var(--dash-shadow);
+  pointer-events: none;
+  translate: 0.75rem 0.75rem;
+}
+
+body.is-dragging-widget {
+  cursor: grabbing;
+  user-select: none;
+}
+
+
+/* ---- a card's panel "…": width, position, remove ---- */
+
+/* under its "…" button (the popover's invoker is its anchor), flipped where there is no room */
+.widget__panel {
+  position-area: block-end span-inline-start;
+  position-try-fallbacks: flip-block, flip-inline;
+  inset: auto;
+  box-sizing: border-box;
+  inline-size: 19rem;
+  margin: 0.25rem 0;
+  padding: 1rem;
+  color: var(--dash-navy);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--dash-radius);
+  box-shadow: 0 8px 28px rgb(11 31 102 / 0.18);
+}
+
+.widget__panel:popover-open {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.widget__panel-title {
+  font-weight: 700;
+}
+
+.dv2-field {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dv2-field legend {
+  padding: 0;
+  margin-block-end: 0.4rem;
+  color: var(--dash-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dv2-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.dv2-step {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.1rem;
+  block-size: 2.1rem;
+  padding: 0;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--dash-navy);
+  background: var(--surface);
+  border: 1px solid #c3c8d4;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.dv2-step:hover:not(:disabled) {
+  background: #e6e8f6;
+  border-color: var(--dash-navy);
+}
+
+.dv2-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* a number to type; the − and + beside it are the steppers, so no spin buttons */
+.dv2-number {
+  box-sizing: border-box;
+  inline-size: 3.25rem;
+  block-size: 2.1rem;
+  padding: 0 0.25rem;
+  font: inherit;
+  font-weight: 700;
+  color: var(--dash-navy);
+  text-align: center;
+  border: 2px solid var(--dash-navy);
+  border-radius: 8px;
+  appearance: textfield;
+}
+
+.dv2-number::-webkit-inner-spin-button,
+.dv2-number::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.dv2-field__hint {
+  margin-inline-start: 0.35rem;
+  color: var(--dash-muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.widget__panel-footer {
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.dv2-remove {
+  inline-size: 100%;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  font-weight: 600;
+  color: #a3261b;
+  background: none;
+  border: 1px solid #f0c4bd;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.dv2-remove:hover {
+  background: #fbe4e0;
+}
+
+/* the panel's settings: a label above each control */
+.dv2-setting {
+  display: grid;
+  gap: 0.3rem;
+  justify-items: start;
+  font-size: 0.9rem;
+}
+
+.dv2-setting + .dv2-setting {
+  margin-block-start: 0.35rem;
+}
+
+.dv2-select {
+  padding: 0.35rem 0.5rem;
+  font: inherit;
+  color: var(--dash-navy);
+  background: var(--surface);
+  border: 1px solid #9aa3b5;
+  border-radius: 8px;
+}
+
