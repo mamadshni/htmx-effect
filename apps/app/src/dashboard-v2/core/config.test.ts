@@ -139,4 +139,12 @@ describe("reading and writing", () => {
     });
     expect(failure(migrate({ version: 99, widgets: [] }))).toBe("UnreadableConfig");
   });
+
+  it("allows only [a-z0-9-] in ids, types and settings", () => {
+    const bad = (w: object) => failure(migrate({ version: 1, widgets: [{ id: "a", type: "kpi", columns: 3, settings: {}, ...w }] }));
+    expect(bad({})).toBe("succeeded");
+    expect(bad({ id: "a:b" })).toBe("UnreadableConfig");
+    expect(bad({ type: "KPI" })).toBe("UnreadableConfig");
+    expect(bad({ settings: { period: "<script>" } })).toBe("UnreadableConfig");
+  });
 });

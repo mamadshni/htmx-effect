@@ -1,70 +1,105 @@
 /**
- * The widget types of the fleet dashboard. Every widget is `{ id, type, columns, settings }`,
- * and its settings follow from its type: one map, `WidgetSettings`, says which settings each
- * type has. `Widget<"ladungen">` is a widget of that type with exactly those settings; `Widget`
- * alone is any of them (what a dashboard's `widgets` holds).
+ * The widget types (docs/dashboard-roadmap/Widgets and settings.md).
  *
- * A new type is one entry in `WidgetSettings` plus its catalog entry (catalog.tsx), which
- * TypeScript then requires, with settings and a render function that match the entry.
+ * Each type is defined on its own: its name and, for each setting, every option it allows; the
+ * first option is the default. A user's widget stores one selected option per setting:
  *
- * Settings hold the user's choices; the allowed values with their labels and the defaults (the
- * first option) are in the catalog.
+ *   type definition   ladungen.settings.period = ["letzte-6-monate", "letzte-12-monate", …]
+ *   user's widget     { type: "ladungen", settings: { period: "letzte-12-monate" } }
+ *
+ * The definitions are values, so the options are there at runtime too (validation, editor);
+ * each type's TypeScript type is `typeof` its definition.
+ *
+ * Add a type: its definition + one line in `widgetTypes` + its catalog entry (catalog.tsx).
+ * Remove one: delete those three; stored widgets of it are dropped when a config is read.
+ * First version: single select only.
  */
 
 import type { DayPeriod, MonthPeriod } from "./periods.js";
 
-// ---- setting values shared by several types ----
+// ---- the base ----
 
-/** a KPI's time span: one month or one year */
-export type KpiPeriod = Extract<MonthPeriod, "aktueller-monat" | "vormonat" | "aktuelles-jahr" | "vorjahr">;
-/** a monthly chart's time span */
-export type SeriesPeriod = Extract<MonthPeriod, "letzte-6-monate" | "letzte-12-monate" | "aktuelles-jahr" | "vorjahr">;
-export type { DayPeriod };
-
-/** a KPI's settings (all KPIs) */
-export type KpiSettings = { period: KpiPeriod };
-/** a widget without settings */
-export type NoSettings = Record<never, never>;
-
-// ---- the settings of each type ----
-
-export interface WidgetSettings {
-  // Finanzen
-  "kpi-gesamtkosten": KpiSettings;
-  "kpi-energiekosten": KpiSettings;
-  gesamtkosten: { period: SeriesPeriod; variant: "ladekosten" | "betriebskosten" };
-  kostenvergleich: { period: "aktuelles-jahr" | "vorjahr" };
-  // Ladevorgänge
-  "kpi-lademenge": KpiSettings;
-  ladungen: { period: SeriesPeriod; variant: "ac" | "dc" };
-  ladedauer: { period: DayPeriod };
-  "geladene-energie": { period: SeriesPeriod; variant: "gesamt" | "pv" };
-  "letzte-ladevorgaenge": NoSettings;
-  // Ladestationen
-  stationsstatus: NoSettings;
-  stationsnutzung: { period: DayPeriod; variant: "gesamt" | "pv" };
-  stoerungen: NoSettings;
-  // Fuhrpark
-  fahrzeugauslastung: { period: SeriesPeriod };
-  "aktive-fahrzeuge": { period: "aktueller-monat" | "vormonat" };
-  fahrleistung: { period: SeriesPeriod };
+export interface WidgetType {
+  readonly name: string;
+  /** setting → all its options, the first is the default */
+  readonly settings: Readonly<Record<string, ReadonlyArray<string>>>;
 }
 
-export type WidgetType = keyof WidgetSettings;
-
-/** a widget of type T with T's settings, nothing else */
-export type WidgetWith<T extends string, Settings> = {
-  /** this widget on this page (the same type can appear twice) */
+/** a user's widget of type T: its `type` and one selected option per setting come from T */
+export type Widget<T extends WidgetType> = {
   readonly id: string;
-  readonly type: T;
-  /** its width, out of the grid's 12 */
+  readonly type: T["name"];
+  /** out of 12 */
   readonly columns: number;
-  /** only the choices that differ from the type's defaults; a type without settings allows none */
-  readonly settings: [keyof Settings] extends [never] ? Readonly<Record<string, never>> : Readonly<Partial<Settings>>;
+  /** only the selections that differ from the defaults; a type without settings allows none */
+  readonly settings: [keyof T["settings"]] extends [never]
+    ? Readonly<Record<string, never>>
+    : { readonly [K in keyof T["settings"]]?: T["settings"][K][number] };
 };
 
-/**
- * A widget whose settings follow from its type: `Widget<"ladungen">` has `{ period, variant: "ac" | "dc" }`.
- * Without a type it is any widget, a union over all types, so `type` decides which settings are allowed.
- */
-export type Widget<T extends WidgetType = WidgetType> = { [K in T]: WidgetWith<K, WidgetSettings[K]> }[T];
+/** every setting with its selected option (stored selections filled up with the defaults) */
+export type SelectedSettings<T extends WidgetType> = { readonly [K in keyof T["settings"]]: T["settings"][K][number] };
+
+/** keeps the option lists as literal types */
+const defineType = <const T extends WidgetType>(type: T): T => type;
+
+// ---- options shared by several types ----
+
+const KPI_PERIODS = ["aktueller-monat", "vormonat", "aktuelles-jahr", "vorjahr"] as const satisfies ReadonlyArray<MonthPeriod>;
+const SERIES_PERIODS = ["letzte-6-monate", "letzte-12-monate", "aktuelles-jahr", "vorjahr"] as const satisfies ReadonlyArray<MonthPeriod>;
+const DAY_PERIODS = ["letzte-30-tage", "letzte-7-tage", "letzte-90-tage"] as const satisfies ReadonlyArray<DayPeriod>;
+
+// ---- Finanzen ----
+
+export const kpiGesamtkosten = defineType({ name: "kpi-gesamtkosten", settings: { period: KPI_PERIODS } });
+export const kpiEnergiekosten = defineType({ name: "kpi-energiekosten", settings: { period: KPI_PERIODS } });
+export const gesamtkosten = defineType({
+  name: "gesamtkosten",
+  settings: { period: SERIES_PERIODS, variant: ["ladekosten", "betriebskosten"] },
+});
+export const kostenvergleich = defineType({ name: "kostenvergleich", settings: { period: ["aktuelles-jahr", "vorjahr"] } });
+
+// ---- Ladevorgänge ----
+
+export const kpiLademenge = defineType({ name: "kpi-lademenge", settings: { period: KPI_PERIODS } });
+export const ladungen = defineType({ name: "ladungen", settings: { period: SERIES_PERIODS, variant: ["ac", "dc"] } });
+export const ladedauer = defineType({ name: "ladedauer", settings: { period: DAY_PERIODS } });
+export const geladeneEnergie = defineType({ name: "geladene-energie", settings: { period: SERIES_PERIODS, variant: ["gesamt", "pv"] } });
+export const letzteLadevorgaenge = defineType({ name: "letzte-ladevorgaenge", settings: {} });
+
+// ---- Ladestationen ----
+
+export const stationsstatus = defineType({ name: "stationsstatus", settings: {} });
+export const stationsnutzung = defineType({ name: "stationsnutzung", settings: { period: DAY_PERIODS, variant: ["gesamt", "pv"] } });
+export const stoerungen = defineType({ name: "stoerungen", settings: {} });
+
+// ---- Fuhrpark ----
+
+export const fahrzeugauslastung = defineType({ name: "fahrzeugauslastung", settings: { period: SERIES_PERIODS } });
+export const aktiveFahrzeuge = defineType({ name: "aktive-fahrzeuge", settings: { period: ["aktueller-monat", "vormonat"] } });
+export const fahrleistung = defineType({ name: "fahrleistung", settings: { period: SERIES_PERIODS } });
+
+// ---- the types a dashboard can hold: one line each ----
+
+export const widgetTypes = [
+  kpiGesamtkosten,
+  kpiEnergiekosten,
+  gesamtkosten,
+  kostenvergleich,
+  kpiLademenge,
+  ladungen,
+  ladedauer,
+  geladeneEnergie,
+  letzteLadevorgaenge,
+  stationsstatus,
+  stationsnutzung,
+  stoerungen,
+  fahrzeugauslastung,
+  aktiveFahrzeuge,
+  fahrleistung,
+] as const;
+
+export type AnyWidgetType = (typeof widgetTypes)[number];
+
+/** any user's widget: `Widget<T>` for one of the types above, so `type` decides the settings */
+export type AnyWidget = AnyWidgetType extends infer T ? (T extends WidgetType ? Widget<T> : never) : never;

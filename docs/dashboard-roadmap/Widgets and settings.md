@@ -105,7 +105,7 @@ The catalog is typed by the same definitions: one entry per type in `AnyWidget`.
   - Saved only in the [[Editor]] (panel section "Einstellungen").
   - On the dashboard the same controls are **temporary**: they go into the URL (`?w-81c2.period=vorjahr`) and are never stored.
 
-PoC: `core/config.ts` (`Widget`), `widgets/types.ts` (the types), `widgets/catalog.tsx` (one entry per type, `Catalog` type enforces it), `widgets/registry.ts`
+PoC: `widgets/types.ts` (one definition per type, `Widget<T>`, `widgetTypes`, `AnyWidget`). There each definition is a value, `defineType({ name, settings })`, and its type is `typeof` it, so the options also exist at runtime for validation and the editor. `widgets/catalog.tsx` (one entry per type, with labels and render), `widgets/registry.ts`, `core/config.ts` (rules, id pattern).
 
 ---
 

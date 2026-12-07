@@ -43,30 +43,30 @@ export type Specs = ReadonlyMap<string, WidgetSpec>;
 export const CONFIG_VERSION = 1;
 
 /**
- * Any widget as stored and as the rules here handle it: `{ id, type, columns, settings }` with
- * settings as plain strings. The product's typed widgets (widgets/types.ts: `Widget<"ladungen">`,
- * settings bound to the type) are all assignable to it. `settings` holds only what differs from
- * the type's defaults.
+ * Ids, setting keys and option values: they end up in URLs, element ids, selectors and the
+ * editor's operations (`resize:<id>:<columns>`), so only lower-case letters, digits and "-".
  */
+export const NAME = /^[a-z0-9-]{1,40}$/;
+const Name = Schema.String.pipe(Schema.check(Schema.isPattern(NAME)));
+
+/**
+ * Any widget as stored and as the rules here handle it: `{ id, type, columns, settings }`, a
+ * selected option per setting as text. The typed widgets (widgets/types.ts, `Widget<T>`) are
+ * all assignable to it; the rules here check it against the widget types at runtime.
+ */
+export const StoredWidget = Schema.Struct({
+  /** this widget on this page, unique in its configuration */
+  id: Name,
+  /** the widget type's name */
+  type: Name,
+  /** its width, out of 12 */
+  columns: Schema.Number,
+  /** the selected option per setting; only those that differ from the defaults */
+  settings: Schema.Record(Name, Name),
+});
 export type StoredWidget = typeof StoredWidget.Type;
 
-/** a widget's settings complete: every key present (its choices filled up with the defaults) */
-/** the least a widget has, typed or not: what definitions and SettingsOf are written against */
-export type WidgetShape = { readonly type: string; readonly settings: object };
-
-export type SettingsOf<W extends WidgetShape> = Required<W["settings"]>;
-
-export const StoredWidget = Schema.Struct({
-  /** the instance's id, unique in its configuration */
-  id: Schema.String,
-  /** the widget type (catalog id) */
-  type: Schema.String,
-  /** its width on the 12-column grid */
-  columns: Schema.Number,
-  /** the values the user set; a setting missing here has its default */
-  settings: Schema.Record(Schema.String, Schema.String),
-});
-
+/** the whole document: only `version` and `widgets` (order = page order) */
 export const DashboardConfig = Schema.Struct({
   version: Schema.Literal(CONFIG_VERSION),
   widgets: Schema.Array(StoredWidget),

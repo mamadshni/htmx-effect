@@ -1,38 +1,40 @@
 /**
- * What a widget type is, for the page: its spec for the rules (core/config.ts) plus what the
- * user sees (title, description, category, the controls for its settings) and how it draws
- * itself. The registry is the one place that knows all types; adding a widget type is one
- * definition in the catalog, nothing in the grid, the store or the editor changes.
+ * What a widget type is, for the page. Two layers:
  *
- * Settings are declared, not coded: each is a list of options with labels, shown as a select
- * (period) or a switch (variant). That keeps them storable as plain strings, validated by the
- * same lists, and drawable by one generic control.
+ * - `CatalogEntry<R, T>`: written per type in catalog.tsx, next to its definition T (types.ts):
+ *   title, description, category, width range, a label for each setting and each of its options,
+ *   and how it draws itself. Typed by T: a label for every option, `render` gets T's settings.
+ * - `WidgetDefinition<R>`: the same, resolved for the generic page, editor and rules: each
+ *   setting with its options in order (from T) and their labels.
  *
- * A definition is typed by its widget (`WidgetDefinition<R, Widget<"gesamtkosten">>`): it must declare
- * exactly that widget's settings, each option a value of the setting's type, and its render
- * function gets those settings typed. The registry holds them as `WidgetDefinition<R>` (any
- * widget), which is what the generic page, editor and rules work with.
+ * The registry is the one place that knows all types; adding a widget type changes nothing in
+ * the grid, the store or the editor.
  */
 
 import type { Effect } from "effect";
-import type { SettingsOf, StoredWidget, WidgetShape, WidgetSpec } from "../core/config.js";
+import type { WidgetSpec } from "../core/config.js";
+import type { SelectedSettings, WidgetType } from "./types.js";
 
-export interface SettingOption<V extends string = string> {
-  readonly value: V;
-  readonly label: string;
-}
-
-export interface SettingDefinition<V extends string = string> {
+/** how a setting is shown: its name, its control and a label for each of its options */
+export interface SettingLabels<V extends string = string> {
   /** "Zeitraum", "Ansicht": the control's accessible name */
   readonly label: string;
   /** a select (many options, e.g. periods) or a segmented switch (two or three, e.g. AC / DC) */
   readonly control: "select" | "switch";
-  /** the first is the default */
-  readonly options: ReadonlyArray<SettingOption<V>>;
+  readonly options: Readonly<Record<V, string>>;
 }
 
-/** one declaration per setting of the widget, its options of the setting's type */
-export type SettingDefinitions<W extends WidgetShape> = { readonly [K in keyof SettingsOf<W>]-?: SettingDefinition<SettingsOf<W>[K] & string> };
+export interface SettingOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+/** a setting resolved: its options in the type's order (the first is the default), labelled */
+export interface SettingDefinition {
+  readonly label: string;
+  readonly control: "select" | "switch";
+  readonly options: ReadonlyArray<SettingOption>;
+}
 
 /** how a widget shows its data (also its thumbnail in the editor) */
 export type Kind = "kpi" | "bars" | "donut" | "status" | "table";
@@ -42,8 +44,7 @@ export interface Category {
   readonly label: string;
 }
 
-export interface WidgetDefinition<R, W extends WidgetShape = StoredWidget> {
-  readonly type: W["type"];
+interface Shown {
   readonly category: string;
   readonly kind: Kind;
   readonly title: string;
@@ -53,14 +54,40 @@ export interface WidgetDefinition<R, W extends WidgetShape = StoredWidget> {
   readonly timeLabel?: string;
   /** its widths in columns of 12, and the one it gets when added */
   readonly columns: WidgetSpec["columns"];
-  readonly settings: SettingDefinitions<W>;
-  /**
-   * its content for resolved settings (every setting present, with an allowed value). A method,
-   * not a function property, so a `WidgetDefinition<R, Widget<"gesamtkosten">>` can sit in the registry
-   * as `WidgetDefinition<R>`: the registry only calls it with settings `settingsOf` checked.
-   */
-  render(settings: SettingsOf<W>): Effect.Effect<JSX.Node, never, R>;
 }
+
+/** a type's catalog entry, typed by its definition T */
+export interface CatalogEntry<R, T extends WidgetType> extends Shown {
+  /** the type: its name and its settings' options */
+  readonly widget: T;
+  /** a label for each setting and each of its options */
+  readonly settings: { readonly [K in keyof T["settings"]]-?: SettingLabels<T["settings"][K][number]> };
+  /**
+   * its content for every setting's selected option. A method, not a function property, so an
+   * entry of any type fits `CatalogEntry<R, WidgetType>` in the registry.
+   */
+  render(settings: SelectedSettings<T>): Effect.Effect<JSX.Node, never, R>;
+}
+
+/** a type resolved, for the generic page, editor and rules */
+export interface WidgetDefinition<R> extends Shown {
+  readonly type: string;
+  readonly settings: Readonly<Record<string, SettingDefinition>>;
+  /** its content; settings already checked against the options (`settingsOf`) */
+  readonly render: (settings: Readonly<Record<string, string>>) => Effect.Effect<JSX.Node, never, R>;
+}
+
+const resolve = <R>(entry: CatalogEntry<R, WidgetType>): WidgetDefinition<R> => {
+  const { widget, settings: labels, render, ...shown } = entry;
+  const settings = Object.fromEntries(
+    Object.entries(widget.settings).map(([key, options]) => {
+      const l = labels[key];
+      if (l === undefined) throw new Error(`widget registry: ${widget.name} has no labels for ${key}`);
+      return [key, { label: l.label, control: l.control, options: options.map((value) => ({ value, label: l.options[value] ?? value })) }];
+    }),
+  );
+  return { ...shown, type: widget.name, settings, render: (s) => render.call(entry, s) };
+};
 
 /** the part the rules see */
 export const specOf = <R>(d: WidgetDefinition<R>): WidgetSpec => ({
@@ -76,7 +103,8 @@ export interface Registry<R> {
   readonly specs: ReadonlyMap<string, WidgetSpec>;
 }
 
-export const makeRegistry = <R>(categories: ReadonlyArray<Category>, definitions: ReadonlyArray<WidgetDefinition<R>>): Registry<R> => {
+export const makeRegistry = <R>(categories: ReadonlyArray<Category>, entries: ReadonlyArray<CatalogEntry<R, WidgetType>>): Registry<R> => {
+  const definitions = entries.map(resolve);
   const byType = new Map(definitions.map((d) => [d.type, d]));
   if (byType.size !== definitions.length) throw new Error("widget registry: a type is defined twice");
   return {

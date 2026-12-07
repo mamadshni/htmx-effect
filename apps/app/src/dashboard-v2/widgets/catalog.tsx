@@ -1,25 +1,44 @@
 /**
- * The fleet manager's widget types: the product-specific part. Each definition says what the
- * widget is, how wide it may be, what can be set on it, and draws its content from
- * DashboardData. The same 15 widgets as /dashboard (v1), now with free widths in a range.
+ * The catalog: one entry per widget type (types.ts), with what is not stored per user: title,
+ * description, category, width range, a label for each setting and option, and how it draws
+ * its content from DashboardData. The same 15 widgets as /dashboard (v1).
  *
  * Widths are columns of the 12-column grid. Ranges, not fixed sizes: a KPI 2–6, a chart 3–12,
  * a table 4–12 or 6–12; where its content would no longer be readable is the type's decision.
  */
 
 import { Clock, Effect } from "effect";
-import type { DashboardConfig, StoredWidget, WidgetShape } from "../core/config.js";
+import type { DashboardConfig } from "../core/config.js";
 import { BarChart, Donut, formatNumber, type Segment } from "./charts.js";
 import { DashboardData, type MonthlyMetric, type StationState } from "./data.js";
 import { comparisonOf, daysOf, type MonthPeriod, monthsOf, type PeriodId, periodLabel, type YearMonth } from "./periods.js";
-import { makeRegistry, type SettingDefinition, type SettingOption, type WidgetDefinition } from "./registry.js";
-import type { DayPeriod, KpiPeriod, KpiSettings, SeriesPeriod, Widget, WidgetType, WidgetWith } from "./types.js";
+import { type CatalogEntry, makeRegistry, type SettingLabels } from "./registry.js";
+import {
+  type AnyWidget,
+  type AnyWidgetType,
+  aktiveFahrzeuge,
+  fahrleistung,
+  fahrzeugauslastung,
+  geladeneEnergie,
+  gesamtkosten,
+  kostenvergleich,
+  kpiEnergiekosten,
+  kpiGesamtkosten,
+  kpiLademenge,
+  ladedauer,
+  ladungen,
+  letzteLadevorgaenge,
+  type SelectedSettings,
+  stationsnutzung,
+  stationsstatus,
+  stoerungen,
+  type WidgetType,
+} from "./types.js";
 
-/** a type's catalog entry, typed by its widget: its settings and render match widgets/types.ts */
-type Definition<W extends WidgetShape = StoredWidget> = WidgetDefinition<DashboardData, W>;
+type Entry<T extends WidgetType> = CatalogEntry<DashboardData, T>;
 
-/** one entry per widget type, no more, no less, each matching its settings in WidgetSettings */
-type Catalog = { readonly [T in WidgetType]: Definition<Widget<T>> };
+/** one entry per widget type in `widgetTypes`, no more, no less, each labelling exactly its settings */
+type Catalog = { readonly [T in AnyWidgetType as T["name"]]: Entry<T> };
 
 export const categories = [
   { id: "finanzen", label: "Finanzen" },
@@ -30,17 +49,10 @@ export const categories = [
 
 // ---- settings ----
 
-const period = <P extends PeriodId>(ids: ReadonlyArray<P>): SettingDefinition<P> => ({
-  label: "Zeitraum",
-  control: "select",
-  options: ids.map((id) => ({ value: id, label: periodLabel[id] })),
-});
+/** a period setting: every period has its label, a type uses those of its options */
+const period: SettingLabels<PeriodId> = { label: "Zeitraum", control: "select", options: periodLabel };
 
-const variant = <V extends string>(options: ReadonlyArray<SettingOption<V>>): SettingDefinition<V> => ({ label: "Ansicht", control: "switch", options });
-
-const KPI_PERIODS = period<KpiPeriod>(["aktueller-monat", "vormonat", "aktuelles-jahr", "vorjahr"]);
-const SERIES_PERIODS = period<SeriesPeriod>(["letzte-6-monate", "letzte-12-monate", "aktuelles-jahr", "vorjahr"]);
-const DAY_PERIODS = period<DayPeriod>(["letzte-30-tage", "letzte-7-tage", "letzte-90-tage"]);
+const view = <V extends string>(options: Readonly<Record<V, string>>): SettingLabels<V> => ({ label: "Ansicht", control: "switch", options });
 
 const KPI_COLUMNS = { min: 2, max: 6, default: 4 };
 const CHART_COLUMNS = { min: 3, max: 12, default: 4 };
@@ -149,7 +161,7 @@ const time = (date: Date) =>
 
 /** a bar chart of a monthly metric */
 const monthlyBars =
-  <S extends { readonly period: SeriesPeriod }>(id: string, metric: (s: S) => MonthlyMetric, unit: string, color: string, caption: (s: S) => string) =>
+  <S extends { readonly period: MonthPeriod }>(id: string, metric: (s: S) => MonthlyMetric, unit: string, color: string, caption: (s: S) => string) =>
   (s: S) =>
     Effect.gen(function* () {
       const data = yield* DashboardData;
@@ -159,52 +171,39 @@ const monthlyBars =
 
 // ---- the widgets ----
 
-const kpi = <T extends string>(
-  d: Pick<Definition<WidgetWith<T, KpiSettings>>, "type" | "title" | "category" | "description">,
-  metrics: ReadonlyArray<MonthlyMetric>,
-  unit: string,
-): Definition<WidgetWith<T, KpiSettings>> => ({
-  ...d,
-  kind: "kpi",
+/** what every KPI shares: kind, width, its period setting and drawing */
+const kpi = (metrics: ReadonlyArray<MonthlyMetric>, unit: string) => ({
+  kind: "kpi" as const,
   columns: KPI_COLUMNS,
-  settings: { period: KPI_PERIODS },
-  render: (s) => kpiOf(metrics, s.period).pipe(Effect.map((k) => <Kpi unit={unit} {...k} />)),
+  settings: { period },
+  render: (s: SelectedSettings<typeof kpiGesamtkosten>) => kpiOf(metrics, s.period).pipe(Effect.map((k) => <Kpi unit={unit} {...k} />)),
 });
 
 export const widgets: Catalog = {
-  "kpi-gesamtkosten": kpi(
-    {
-      type: "kpi-gesamtkosten",
-      title: "Gesamtkosten",
-      category: "finanzen",
-      description: "Lade- und Betriebskosten aller Ladestationen im gewählten Zeitraum, mit der Veränderung zum Zeitraum davor.",
-    },
-    ["ladekosten", "betriebskosten"],
-    "EUR",
-  ),
-  "kpi-energiekosten": kpi(
-    {
-      type: "kpi-energiekosten",
-      title: "Energiekosten",
-      category: "finanzen",
-      description: "Kosten der geladenen Energie im gewählten Zeitraum, mit der Veränderung zum Zeitraum davor.",
-    },
-    ["energiekosten"],
-    "EUR",
-  ),
+  "kpi-gesamtkosten": {
+    widget: kpiGesamtkosten,
+    title: "Gesamtkosten",
+    category: "finanzen",
+    description: "Lade- und Betriebskosten aller Ladestationen im gewählten Zeitraum, mit der Veränderung zum Zeitraum davor.",
+    ...kpi(["ladekosten", "betriebskosten"], "EUR"),
+  },
+  "kpi-energiekosten": {
+    widget: kpiEnergiekosten,
+    title: "Energiekosten",
+    category: "finanzen",
+    description: "Kosten der geladenen Energie im gewählten Zeitraum, mit der Veränderung zum Zeitraum davor.",
+    ...kpi(["energiekosten"], "EUR"),
+  },
   "gesamtkosten": {
-    type: "gesamtkosten",
+    widget: gesamtkosten,
     title: "Gesamtkosten",
     category: "finanzen",
     kind: "bars",
     description: "Kosten pro Monat, getrennt nach Ladekosten und Betriebskosten.",
     columns: CHART_COLUMNS,
     settings: {
-      period: SERIES_PERIODS,
-      variant: variant([
-        { value: "ladekosten", label: "Ladekosten" },
-        { value: "betriebskosten", label: "Betriebskosten" },
-      ]),
+      period,
+      variant: view({ ladekosten: "Ladekosten", betriebskosten: "Betriebskosten" }),
     },
     render: monthlyBars(
       "gesamtkosten",
@@ -215,13 +214,13 @@ export const widgets: Catalog = {
     ),
   },
   "kostenvergleich": {
-    type: "kostenvergleich",
+    widget: kostenvergleich,
     title: "Kostenvergleich",
     category: "finanzen",
     kind: "bars",
     description: "Durchschnittliche Kosten pro kWh an eigenen und an öffentlichen Ladestationen.",
     columns: CHART_COLUMNS,
-    settings: { period: period(["aktuelles-jahr", "vorjahr"]) },
+    settings: { period },
     render: (s) =>
       Effect.gen(function* () {
         const data = yield* DashboardData;
@@ -230,29 +229,23 @@ export const widgets: Catalog = {
         return <BarChart id="kostenvergleich" points={points} unit="€" digits={2} color={colors.orange} caption="Kosten pro kWh" />;
       }),
   },
-  "kpi-lademenge": kpi(
-    {
-      type: "kpi-lademenge",
-      title: "Lademenge",
-      category: "ladevorgaenge",
-      description: "Geladene Energie aller Fahrzeuge im gewählten Zeitraum, mit der Veränderung zum Zeitraum davor.",
-    },
-    ["energie"],
-    "kWh",
-  ),
+  "kpi-lademenge": {
+    widget: kpiLademenge,
+    title: "Lademenge",
+    category: "ladevorgaenge",
+    description: "Geladene Energie aller Fahrzeuge im gewählten Zeitraum, mit der Veränderung zum Zeitraum davor.",
+    ...kpi(["energie"], "kWh"),
+  },
   "ladungen": {
-    type: "ladungen",
+    widget: ladungen,
     title: "Ladungen",
     category: "ladevorgaenge",
     kind: "bars",
     description: "Anzahl der Ladevorgänge pro Monat, an Wechselstrom (AC) oder Gleichstrom (DC).",
     columns: CHART_COLUMNS,
     settings: {
-      period: SERIES_PERIODS,
-      variant: variant([
-        { value: "ac", label: "AC" },
-        { value: "dc", label: "DC" },
-      ]),
+      period,
+      variant: view({ ac: "AC", dc: "DC" }),
     },
     render: monthlyBars(
       "ladungen",
@@ -263,13 +256,13 @@ export const widgets: Catalog = {
     ),
   },
   "ladedauer": {
-    type: "ladedauer",
+    widget: ladedauer,
     title: "Durchschnittliche Ladedauer",
     category: "ladevorgaenge",
     kind: "donut",
     description: "Wie lange Ladevorgänge dauern: der Durchschnitt und die Verteilung.",
     columns: CHART_COLUMNS,
-    settings: { period: DAY_PERIODS },
+    settings: { period },
     render: (s) =>
       Effect.gen(function* () {
         const { averageMinutes, buckets } = yield* (yield* DashboardData).durations(daysOf(s.period));
@@ -283,18 +276,15 @@ export const widgets: Catalog = {
       }),
   },
   "geladene-energie": {
-    type: "geladene-energie",
+    widget: geladeneEnergie,
     title: "Geladene Energie",
     category: "ladevorgaenge",
     kind: "bars",
     description: "Geladene Energie pro Monat, gesamt oder nur aus Photovoltaik (PV).",
     columns: CHART_COLUMNS,
     settings: {
-      period: SERIES_PERIODS,
-      variant: variant([
-        { value: "gesamt", label: "Gesamt" },
-        { value: "pv", label: "PV" },
-      ]),
+      period,
+      variant: view({ gesamt: "Gesamt", pv: "PV" }),
     },
     render: monthlyBars(
       "geladene-energie",
@@ -305,7 +295,7 @@ export const widgets: Catalog = {
     ),
   },
   "letzte-ladevorgaenge": {
-    type: "letzte-ladevorgaenge",
+    widget: letzteLadevorgaenge,
     title: "Letzte Ladevorgänge",
     category: "ladevorgaenge",
     kind: "table",
@@ -338,7 +328,7 @@ export const widgets: Catalog = {
       }),
   },
   "stationsstatus": {
-    type: "stationsstatus",
+    widget: stationsstatus,
     title: "Aktueller Status Ihrer Ladestationen",
     category: "ladestationen",
     kind: "status",
@@ -363,18 +353,15 @@ export const widgets: Catalog = {
       }),
   },
   "stationsnutzung": {
-    type: "stationsnutzung",
+    widget: stationsnutzung,
     title: "Nutzung Ladestationen",
     category: "ladestationen",
     kind: "bars",
     description: "Ladepunkte nach Nutzungsdauer: leicht (unter 3 h), moderat (3–6 h), stark (über 6 h).",
     columns: CHART_COLUMNS,
     settings: {
-      period: DAY_PERIODS,
-      variant: variant([
-        { value: "gesamt", label: "Gesamt" },
-        { value: "pv", label: "PV" },
-      ]),
+      period,
+      variant: view({ gesamt: "Gesamt", pv: "PV" }),
     },
     render: (s) =>
       Effect.gen(function* () {
@@ -383,7 +370,7 @@ export const widgets: Catalog = {
       }),
   },
   "stoerungen": {
-    type: "stoerungen",
+    widget: stoerungen,
     title: "Ladepunkte mit Störung",
     category: "ladestationen",
     kind: "table",
@@ -414,23 +401,23 @@ export const widgets: Catalog = {
       }),
   },
   "fahrzeugauslastung": {
-    type: "fahrzeugauslastung",
+    widget: fahrzeugauslastung,
     title: "Fahrzeugauslastung",
     category: "fuhrpark",
     kind: "bars",
     description: "Anteil der Arbeitstage, an denen die Fahrzeuge unterwegs waren, pro Monat.",
     columns: CHART_COLUMNS,
-    settings: { period: SERIES_PERIODS },
+    settings: { period },
     render: monthlyBars("fahrzeugauslastung", () => "auslastung", "%", colors.teal, () => "Auslastung pro Monat"),
   },
   "aktive-fahrzeuge": {
-    type: "aktive-fahrzeuge",
+    widget: aktiveFahrzeuge,
     title: "Aktive Fahrzeuge",
     category: "fuhrpark",
     kind: "donut",
     description: "Fahrzeuge, die im gewählten Monat gefahren sind, stillstanden oder in Wartung waren.",
     columns: CHART_COLUMNS,
-    settings: { period: period(["aktueller-monat", "vormonat"]) },
+    settings: { period },
     render: (s) =>
       Effect.gen(function* () {
         const months = yield* monthsFor(s.period);
@@ -446,27 +433,25 @@ export const widgets: Catalog = {
       }),
   },
   "fahrleistung": {
-    type: "fahrleistung",
+    widget: fahrleistung,
     title: "Fahrleistung",
     category: "fuhrpark",
     kind: "bars",
     description: "Gefahrene Kilometer des ganzen Fuhrparks pro Monat.",
     columns: CHART_COLUMNS,
-    settings: { period: SERIES_PERIODS },
+    settings: { period },
     render: monthlyBars("fahrleistung", () => "fahrleistung", "km", colors.orange, () => "Gefahrene Kilometer pro Monat"),
   },
 };
 
 /** in catalog order (the drawer's order within a category) */
-export const definitions: ReadonlyArray<Definition> = Object.values(widgets);
-
-export const registry = makeRegistry(categories, definitions);
+export const registry = makeRegistry<DashboardData>(categories, Object.values(widgets));
 
 /**
  * What a new user sees. Widths that do not add up to 12 on purpose (5 + 5, then 7 + 5): the
  * page shows how the order and the widths alone decide the rows.
  */
-const defaultWidgets: ReadonlyArray<Widget> = [
+const defaultWidgets: ReadonlyArray<AnyWidget> = [
   { id: "w-kpi-gesamtkosten", type: "kpi-gesamtkosten", columns: 4, settings: {} },
   { id: "w-kpi-energiekosten", type: "kpi-energiekosten", columns: 4, settings: {} },
   { id: "w-kpi-lademenge", type: "kpi-lademenge", columns: 4, settings: {} },

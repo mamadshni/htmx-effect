@@ -56,7 +56,7 @@ Example: 4 widgets with 5 columns each → `[1 2] [3 4]` on 12 columns, `[1] [2]
 | `core/config.ts` | Schema, migrate, repair, validate, changes (add/move/resize/remove/configure), typed errors | Take as is |
 | `core/grid.ts` | Placement rule, wide/narrow grid | Take as is (server + browser) |
 | `widgets/registry.ts` | What a widget type is (spec + presentation + render) | Take as is |
-| `widgets/types.ts` | The widget types: `WidgetSettings` (type → its settings) and `Widget<T>`, whose settings follow from its type. The catalog must have exactly one entry per type, matching its settings |
+| `widgets/types.ts` | The widget types: one `defineType({ name, settings: { key: [options…] } })` per type (first option = default), `Widget<T>`, `widgetTypes` (one line per type), `AnyWidget` | Take as is, with the product's widget types |
 | `widgets/catalog.tsx` | The 15 widget types, their ranges, settings and rendering | Replace with the real widgets |
 | `widgets/data.ts` | `DashboardData` demo figures | Replace with real queries |
 | `store.ts` | `DashboardConfigStore` (get / save with revision), in memory | Replace with a DB implementation behind the same interface |
