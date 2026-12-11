@@ -1,5 +1,9 @@
 # Roadmap
 
+Two variants. **v2** stores widget type + typed settings; **v3** stores a widget route (`href`) and its box (`size`: columns × rows). Shared ideas (one JSON per user, editor draft, save rules) are described once in the v2 notes.
+
+## v2 (`/dashboard-v2`)
+
 Read the notes in this order. Each one ends with a link to the next.
 
 1. [[Dashboard]]: the idea in one picture
@@ -12,7 +16,7 @@ Read the notes in this order. Each one ends with a link to the next.
 8. [[Decisions]]: answered and open questions
 9. [[Build order]]: what to build first, what blocks what
 
-## Build steps → where they are explained
+### v2 build steps → where they are explained
 
 | Step | Read |
 |---|---|
@@ -24,3 +28,12 @@ Read the notes in this order. Each one ends with a link to the next.
 | 6 Drag and drop + resize | [[Drag and drop]] |
 | 7 Temporary settings | [[Widgets and settings]] |
 | 8 Migrations | [[Config model]], [[Saving the config(DRAFT)]] |
+
+## v3 (`/dashboard-v3`)
+
+1. [[v3 Dashboard]]: widgets as routes, shown in iframes
+2. [[v3 Config model]]: an array of `id` + `href` + `position` (derived for now) + `size` (columns × rows)
+3. [[v3 Widgets as routes]]: registry, query Schema, checking an href
+4. [[v3 Layout rule]]: fixed sizes s/m/l as columns × rows, order + size
+5. [[v3 Editor]]: v2's editor without resizing
+6. [[v3 Decisions]]: what differs from v2, open questions

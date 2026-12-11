@@ -9,6 +9,7 @@ import { CalendarModule } from "./calendar/routes.js";
 import { ChargeCurveModule } from "./charge-curve/routes.js";
 import { DashboardModule } from "./dashboard/routes.js";
 import { DashboardV2Module } from "./dashboard-v2/routes.js";
+import { DashboardV3Module } from "./dashboard-v3/routes.js";
 import { CompareModule } from "./compare/routes.js";
 import { ExportModule } from "./export/routes.js";
 import { FiltersModule } from "./filters/routes.js";
@@ -28,6 +29,7 @@ const modules: ReadonlyArray<AppModule> = [
   HomeModule,
   DashboardModule,
   DashboardV2Module,
+  DashboardV3Module,
   CalendarModule,
   CompareModule,
   RangePickerModule,
